@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+  <!-- Favicon cut of the logo: fewer, longer dashes and heavier strokes so the mark survives 16 px. -->
+  <style>
+    .ink { stroke: #15171C; } .accent { stroke: #D9392E; }
+    @media (prefers-color-scheme: dark) { .ink { stroke: #ECEEE9; } .accent { stroke: #FF7B6E; } }
+  </style>
+  <g class="ink" fill="none" stroke-width="5" stroke-linecap="round" stroke-dasharray="8 6">
+    <path d="M18 4L14 44"/><path d="M5 16h38"/><path d="M3 32h38"/>
+  </g>
+  <path class="accent" d="M35 4l-4 40" stroke-width="5.4" stroke-linecap="round"/>
+</svg>

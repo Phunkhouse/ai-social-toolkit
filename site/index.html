@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AI Social Toolkit</title>
+<meta name="description" content="Skills for Claude Code and Codex that plan, research, write and check social posts, then leave them in TryPost as drafts. You publish.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#F4F5F2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111317" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="AI Social Toolkit">
+<meta property="og:description" content="Claude prepares the posts. You publish them.">
+<meta property="og:image" content="https://phunkhouse.github.io/ai-social-toolkit/assets/social-card.png">
+<meta property="og:url" content="https://phunkhouse.github.io/ai-social-toolkit/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="logo" viewBox="0 0 48 48">
+    <!-- "Draft tag": a hashtag drawn in dashes (still a draft), one solid stroke in the accent -->
+    <g stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-dasharray="4.5 3.5" fill="none"><path d="M18 5L14 43"/><path d="M7 17h36"/><path d="M5 31h36"/></g>
+    <path d="M34 5l-4 38" style="stroke: var(--logo-dot, #D9392E)" stroke-width="3.8" stroke-linecap="round"/>
+  </symbol>
+</svg>
+
+<header><div class="wrap">
+  <a class="brand" href="#top"><svg><use href="#logo"/></svg>AI Social Toolkit</a>
+  <nav><a href="#cycle">How it works</a><a href="#lint">Lint playground</a><a href="#contents">What's inside</a><a href="#install">Install</a><a href="https://github.com/Phunkhouse/ai-social-toolkit">GitHub</a></nav>
+</div></header>
+
+<main id="top">
+<section class="hero"><div class="wrap">
+  <div>
+    <p class="eyebrow">Skills for Claude Code and Codex</p>
+    <h1 style="margin-top:14px">Claude prepares the posts. <em>You publish them.</em></h1>
+    <p class="lede">A toolkit that plans, researches, writes and checks a week of social posts for your project, then leaves them in TryPost as drafts. Nothing is scheduled or published until you do it.</p>
+    <div class="actions">
+      <a class="btn primary" href="#install">Install the skills</a>
+      <a class="btn" href="#lint">Try the language lint</a>
+    </div>
+  </div>
+  <div class="draft" aria-label="Example of a prepared draft">
+    <div class="draft-head">
+      <span class="eyebrow">Instagram · čeština</span>
+      <span class="pill draft-pill dot">Draft</span>
+    </div>
+    <p class="draft-text">Pátek 19:30: <strong>Dlouhá zima</strong>, dokument o posledním mlýnu na Vysočině. Po projekci beseda s režisérkou. Vstupné 120 Kč.</p>
+    <div class="draft-img">still · 1080×1350 · alt text ✓</div>
+    <div class="checks"><span class="ok">F1 sources ✓</span><span class="ok">P1 length ✓</span><span class="ok">M2 alt text ✓</span><span class="ok">W1 language ✓</span></div>
+    <div class="owner-row"><small>Scheduling is yours</small><span class="owner-btn">Review in TryPost</span></div>
+  </div>
+</div></section>
+
+<section class="band" id="cycle"><div class="wrap">
+  <div class="section-head">
+    <p class="eyebrow">How it works</p>
+    <h2>Five steps by Claude, one by you</h2>
+    <p>Each step is a skill. Dashed boxes are work Claude does and you can redo; the solid one is the step that no skill, template or script is allowed to take.</p>
+  </div>
+  <div class="cycle">
+    <div class="step"><span class="n">1</span><code>social-plan</code><p>Collects your project's data and proposes which posts run on which days.</p></div>
+    <div class="step"><span class="n">2</span><code>social-research</code><p>Records every fact as a claim with a source you can check.</p></div>
+    <div class="step"><span class="n">3</span><code>social-write</code><p>Writes native copy per network and language, in your project's voice.</p></div>
+    <div class="step"><span class="n">4</span><code>social-check</code><p>Runs the checker, fixes blockers and lists warnings for you.</p></div>
+    <div class="step"><span class="n">5</span><code>social-draft</code><p>Creates TryPost drafts, or export files for networks TryPost can't post to.</p></div>
+    <div class="step you"><span class="n">6</span><code>you</code><p>Review, edit, schedule and publish. Only you.</p></div>
+    <div class="bracket"><code>social-cycle</code> runs 1–5, with you or every Friday</div>
+    <div class="bracket-you">Drafts only</div>
+  </div>
+  <p class="setup-note">Once per project, <code>social-setup</code> interviews you, writes the playbook into <code>docs/social/</code> and connects TryPost with read, draft, media, preview and notes permissions. Nothing else.</p>
+</div></section>
+
+<section class="band" id="lint"><div class="wrap">
+  <div class="section-head">
+    <p class="eyebrow">Lint playground</p>
+    <h2>Does it sound like a person wrote it?</h2>
+    <p>Paste a post. These are the same Czech and English rules the checker applies as warning W1. They flag patterns, never block a post, and are written to spare natural sentences.</p>
+  </div>
+  <div class="play">
+    <div class="play-bar">
+      <div class="seg" role="group" aria-label="Language">
+        <button id="lang-en" aria-pressed="true">English</button><button id="lang-cs" aria-pressed="false">Čeština</button>
+      </div>
+      <div class="bar-group" id="opt-en">
+        <span class="eyebrow">Variant</span>
+        <div class="seg" role="group" aria-label="English variant" id="variant">
+          <button data-v="en-GB" aria-pressed="true">en-GB</button><button data-v="en-US" aria-pressed="false">en-US</button>
+        </div>
+      </div>
+      <div class="bar-group" id="opt-cs" hidden>
+        <span class="eyebrow">Oslovení</span>
+        <div class="seg" role="group" aria-label="Form of address" id="address">
+          <button data-v="vy" aria-pressed="true">vykání</button><button data-v="ty" aria-pressed="false">tykání</button>
+        </div>
+      </div>
+    </div>
+    <div class="play-body">
+      <div class="pane">
+        <label class="eyebrow" for="input">Your post</label>
+        <textarea id="input" spellcheck="false"></textarea>
+        <div class="samples">
+          <button class="chip" id="s-gen">Load a generated-sounding post</button>
+          <button class="chip" id="s-human">Load one a person wrote</button>
+        </div>
+      </div>
+      <div class="pane">
+        <span class="eyebrow" id="count">Findings</span>
+        <div class="marked" id="marked" aria-live="polite"></div>
+        <ul class="findings" id="findings"></ul>
+      </div>
+    </div>
+    <div class="play-foot" id="play-foot">Rules from <a id="file-link" href="https://github.com/Phunkhouse/ai-social-toolkit/blob/main/references/language/en.lint.json"><code>references/language/<span id="file">en</span>.lint.json</code></a>. Rules switched off by default are skipped, as in the checker.</div>
+  </div>
+</div></section>
+
+<section class="band" id="contents"><div class="wrap">
+  <div class="section-head">
+    <p class="eyebrow">What's inside</p>
+    <h2>Shared here, specific in your project</h2>
+    <p>The toolkit holds what every project shares. Your audience, voice, sources and cadence live in your project's own <code>docs/social/</code>, and your playbook wins wherever the two differ, except on drafts only.</p>
+  </div>
+  <div class="grid4">
+    <div><h3>7 skills</h3><p>Setup, plan, research, write, check, draft and the whole cycle, for Claude Code and Codex.</p><a href="https://github.com/Phunkhouse/ai-social-toolkit/tree/main/skills">skills/</a></div>
+    <div><h3>Language packs</h3><p>Rules for Czech and English copy that reads as written by a person, plus typography.</p><a href="https://github.com/Phunkhouse/ai-social-toolkit/tree/main/references/language">references/language/</a></div>
+    <div><h3>A checker</h3><p>Node 20, no dependencies. Blockers and warnings with stable IDs your project can reference.</p><a href="https://github.com/Phunkhouse/ai-social-toolkit/blob/main/references/checks.md">references/checks.md</a></div>
+    <div><h3>5 profiles</h3><p>Starting points for an events programme, SaaS, open source, a publisher or a local business.</p><a href="https://github.com/Phunkhouse/ai-social-toolkit/tree/main/profiles">profiles/</a></div>
+  </div>
+</div></section>
+
+<section class="band" id="install"><div class="wrap install">
+  <div>
+    <p class="eyebrow">Install</p>
+    <h2 style="margin-top:12px">Link the skills, then set up a project</h2>
+    <div class="cmd"><code>git clone https://github.com/Phunkhouse/ai-social-toolkit.git</code><button data-copy>Copy</button></div>
+    <div class="cmd"><code>./scripts/install.sh --dry-run</code><button data-copy>Copy</button></div>
+    <div class="cmd"><code>./scripts/install.sh</code><button data-copy>Copy</button></div>
+  </div>
+  <ol>
+    <li><strong>In TryPost</strong>, create a non-admin member for Claude whose posts need approval, and add the TryPost MCP server to your project.</li>
+    <li><strong>Run <code>social-setup</code></strong> in your project. It writes <code>docs/social/</code> and asks before adding the draft-only permissions.</li>
+    <li><strong>Run <code>social-cycle</code></strong> with Claude for the first week and review the drafts.</li>
+    <li><strong>Schedule it</strong> once a week or two have gone well. It still only prepares drafts.</li>
+  </ol>
+</div></section>
+
+</main>
+
+<footer><div class="wrap">
+  <span>AI Social Toolkit · <a href="https://github.com/Phunkhouse/ai-social-toolkit">source on GitHub</a></span>
+  <span>No tracking on this page. Examples use invented data.</span>
+</div></footer>
+
+<script src="lint.js"></script>
+</body>
+</html>

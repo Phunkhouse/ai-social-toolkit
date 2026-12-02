@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
+  <!-- Source for social-card.png: the repository's social preview and the site's og:image. -->
+  <rect width="1200" height="630" fill="#15171C"/>
+  <g transform="translate(80 80) scale(2.4)">
+    <g fill="none" stroke="#ECEEE9" stroke-width="3.6" stroke-linecap="round" stroke-dasharray="4.5 3.5">
+      <path d="M18 5L14 43"/><path d="M7 17h36"/><path d="M5 31h36"/>
+    </g>
+    <path d="M34 5l-4 38" stroke="#FF7B6E" stroke-width="3.8" stroke-linecap="round"/>
+  </g>
+  <g font-family="Avenir Next, Segoe UI, Helvetica Neue, Arial, sans-serif" font-weight="700" font-size="72" letter-spacing="-1.5">
+    <text x="80" y="320" fill="#ECEEE9">Claude prepares the posts.</text>
+    <text x="80" y="406" fill="#45C99A">You publish them.</text>
+  </g>
+  <text x="80" y="530" fill="#9CA3AE" font-family="SF Mono, Menlo, Consolas, monospace" font-size="26">AI Social Toolkit · skills for Claude Code and Codex · drafts only</text>
+  <rect x="860" y="70" width="270" height="170" rx="18" fill="none" stroke="#3A3F48" stroke-width="3" stroke-dasharray="12 8"/>
+  <rect x="890" y="104" width="150" height="12" rx="6" fill="#3A3F48"/>
+  <rect x="890" y="134" width="210" height="12" rx="6" fill="#3A3F48"/>
+  <rect x="890" y="164" width="120" height="12" rx="6" fill="#3A3F48"/>
+  <rect x="890" y="196" width="76" height="24" rx="12" fill="#3B3220"/>
+  <text x="906" y="213" fill="#F2B33D" font-family="SF Mono, Menlo, Consolas, monospace" font-size="14">Draft</text>
+</svg>

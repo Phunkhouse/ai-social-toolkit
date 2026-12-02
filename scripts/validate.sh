@@ -64,6 +64,11 @@ while IFS= read -r doc; do
 done < <(find "$repo_dir" -path "$repo_dir/.git" -prune -o -type f -name '*.md' -print)
 
 bash -n "$script_dir/install.sh"
+bash -n "$script_dir/build-site.sh"
+site_tmp="$(mktemp -d)"
+trap 'rm -rf "$site_tmp"' EXIT
+"$script_dir/build-site.sh" "$site_tmp/site" >/dev/null
+node --check "$repo_dir/site/lint.js"
 
 while IFS= read -r json; do
   if ! node -e 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))' "$json"; then
@@ -74,7 +79,7 @@ done < <(find "$repo_dir" -path "$repo_dir/.git" -prune -o -type f -name '*.json
 
 node -e 'for (const f of process.argv.slice(1)) for (const r of require(f).rules) new RegExp(r.pattern, (r.flags || "") + "g")' "$repo_dir"/references/language/*.lint.json
 node "$script_dir/check-package.selftest.mjs"
-printf 'Validated %s Skills, local Markdown links, installer syntax, JSON files, lint rules and the checker.\n' "$count"
+printf 'Validated %s Skills, local Markdown links, installer syntax, the site build, JSON files, lint rules and the checker.\n' "$count"
 if git -C "$repo_dir" rev-parse --verify HEAD >/dev/null 2>&1; then
   printf 'Toolkit commit: %s\n' "$(git -C "$repo_dir" rev-parse HEAD)"
   if [[ -n "$(git -C "$repo_dir" status --porcelain --untracked-files=normal)" ]]; then
