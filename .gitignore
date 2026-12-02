@@ -8,3 +8,6 @@ node_modules/
 !templates/examples/*.json
 !scripts/fixtures/*.json
 *.manual.md
+
+# Built GitHub Pages site (scripts/build-site.sh).
+_site/

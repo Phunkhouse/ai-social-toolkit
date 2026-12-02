@@ -1,4 +1,8 @@
+<img src="site/assets/logo.svg" alt="" width="56" height="56">
+
 # AI Social Toolkit
+
+Site and lint playground: <https://phunkhouse.github.io/ai-social-toolkit/>
 
 A base layer for keeping a project's social media content up to date with Claude Code and a self-hosted [TryPost](https://github.com/trypost-it/trypost) instance connected through MCP. Claude plans, researches, writes and checks each period's posts, then leaves them in TryPost as **drafts only**. The owner reviews, schedules and publishes every post.
 
@@ -36,9 +40,11 @@ templates/
   examples/                  a filled package and config
 scripts/
   install.sh                 link the skills into Claude Code and Codex
-  validate.sh                validate skills, links, JSON, lint rules and the checker
+  validate.sh                validate skills, links, the site build, JSON, lint rules and the checker
+  build-site.sh              build the GitHub Pages site into _site/
   check-package.mjs          generic package checker (Node 20+, no dependencies)
   check-package.selftest.mjs
+site/                        the GitHub Pages site: overview, lint playground, logo and icons
 ```
 
 ## Layers

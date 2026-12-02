@@ -9,6 +9,7 @@ This repository is a toolkit, not an application: Skills, references, templates 
 - `./scripts/validate.sh` — validates Skill frontmatter and references, local Markdown links, installer syntax, every JSON file, the lint rule patterns, and runs the checker self-test. Run it before finishing any change.
 - `node scripts/check-package.selftest.mjs` — the checker self-test alone.
 - `node scripts/check-package.mjs --config <config.json> [--history <dir>] [--write] [--json] [--hash] [--now <ISO>] <package.json>` — the generic package checker; exits 1 while a blocker is open, 2 on a read or usage error.
+- `./scripts/build-site.sh [<out-dir>]` — builds the GitHub Pages site from `site/` plus the language lint rules into `_site/` (or `<out-dir>`) and checks its local links. Preview it with any static server, for example `python3 -m http.server -d _site 8000`. `.github/workflows/pages.yml` deploys it on pushes to `main` that touch the site or the lint rules.
 - `./scripts/install.sh [--dry-run] [--claude-only | --codex-only] [--uninstall]` — links the Skills into `~/.claude/skills` and `~/.agents/skills`. Do not run it without `--dry-run` unless the user asks.
 
 When adding or changing a script, update this section with its exact command and purpose. Node 20 or later; no npm dependencies.
@@ -26,6 +27,7 @@ When adding or changing a script, update this section with its exact command and
 - **Language packs:** `references/language/<lang>.md` holds the rules for people; `<lang>.lint.json` holds the mechanical subset. When adding or changing a lint rule, add a case to `scripts/check-package.selftest.mjs` that it catches and one natural sentence it must spare. Prefer a warning over a missed nuance: lint rules never become blockers.
 - **Check IDs are stable.** Never renumber or reuse an ID in `references/checks.md`; projects reference them. Keep `references/checks.md`, `scripts/check-package.mjs` and the schema in step.
 - **The package contract** (`templates/package.schema.json`, `social-package/1`) only grows: add optional fields; removing or renaming a field needs a new contract version and a decision record.
+- **The site** (`site/`) has no build step, framework, external fonts, analytics or other third-party requests. It links to the repository instead of copying text from `references/`, and the lint playground loads the real rule files. Keep it in step when a skill, check ID or the install steps change. Icons and the social card are drawn as SVG in `site/assets/`; re-render their PNGs when the SVG changes.
 - **Skills** reference shared files with `../../references/…`, `../../templates/…`, `../../profiles/…` or `../../scripts/…`, so `validate.sh` can check them. Keep each `name` equal to its folder and the `description` a single sentence saying when to use it.
 - Write in plain English; Czech only in `references/language/cs.*` and in Czech examples.
 

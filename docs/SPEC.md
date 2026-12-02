@@ -13,6 +13,7 @@ In the current version:
 - Language packs for Czech and English, with a mechanical lint subset.
 - Profiles for five kinds of projects, playbook templates, the package schema and the TryPost permission snippet.
 - A dependency-free checker for the generic checks, with a self-test.
+- A static GitHub Pages site with an overview and a lint playground that runs the language packs in the browser.
 
 Out of scope:
 

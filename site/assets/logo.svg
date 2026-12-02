@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" role="img" aria-label="AI Social Toolkit">
+  <!-- "Draft tag": a hashtag drawn in dashes (still a draft), one solid stroke in the coral accent. -->
+  <style>
+    .ink { stroke: #15171C; } .accent { stroke: #D9392E; }
+    @media (prefers-color-scheme: dark) { .ink { stroke: #ECEEE9; } .accent { stroke: #FF7B6E; } }
+  </style>
+  <g class="ink" fill="none" stroke-width="3.6" stroke-linecap="round" stroke-dasharray="4.5 3.5">
+    <path d="M18 5L14 43"/><path d="M7 17h36"/><path d="M5 31h36"/>
+  </g>
+  <path class="accent" d="M34 5l-4 38" stroke-width="3.8" stroke-linecap="round"/>
+</svg>
