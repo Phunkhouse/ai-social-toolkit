@@ -545,7 +545,10 @@ function formatWarning(x, acknowledged) {
   return `${formatFinding(x)}${earlier ? ` (open; an earlier ${x.id} was kept because: ${earlier.reason})` : ''}`;
 }
 
-// A wrong type in the config would switch a check off without a word, so it is a read error.
+// What languages.<lang> may set; the lint rules' "when" reads it.
+export const LANGUAGE_SETTINGS = { cs: { address: ['ty', 'vy'] }, en: { variant: ['en-US', 'en-GB'] } };
+
+// A wrong type or an unknown value in the config would switch a check off without a word, so it is a read error.
 function configErrors(config) {
   if (!isObject(config)) return ['the config must be an object'];
   const errors = [];
@@ -553,6 +556,11 @@ function configErrors(config) {
   const strings = (v) => Array.isArray(v) && v.every((x) => typeof x === 'string');
   const number = (v) => typeof v === 'number' && Number.isFinite(v);
   for (const key of ['languages', 'networks', 'hashtags', 'links', 'sources', 'freshness', 'repetition', 'lint']) test(key, config[key], isObject, 'an object');
+  for (const [lang, settings] of Object.entries(LANGUAGE_SETTINGS)) {
+    const chosen = config.languages?.[lang];
+    test(`languages.${lang}`, chosen, isObject, 'an object');
+    for (const [key, values] of Object.entries(settings)) test(`languages.${lang}.${key}`, chosen?.[key], (v) => values.includes(v), values.join(' or '));
+  }
   test('hashtags.allowed', config.hashtags?.allowed, strings, 'a list of strings');
   test('links.allowedPrefixes', config.links?.allowedPrefixes, strings, 'a list of strings');
   test('sources.excludedDomains', config.sources?.excludedDomains, strings, 'a list of strings');

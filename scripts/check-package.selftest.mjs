@@ -8,7 +8,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkPackage, contentHash, draftPlan, packageSchema, shapeErrors } from './check-package.mjs';
+import { checkPackage, contentHash, draftPlan, LANGUAGE_SETTINGS, packageSchema, shapeErrors } from './check-package.mjs';
 
 // Starting the command is slow, so the independent groups that do it run side by side, each in its own process
 // and temporary folder. Without an argument this file starts them all; `node <this file> records` runs one.
@@ -111,6 +111,13 @@ const example = (change = () => {}) => {
   return pkg;
 };
 const c1 = (list) => list.filter((x) => x?.id === 'C1').length;
+
+// Every config value a lint rule waits for is one the config check accepts.
+for (const lang of ['cs', 'en']) {
+  for (const { id, when } of read(`references/language/${lang}.lint.json`).rules) {
+    for (const [key, value] of Object.entries(when ?? {})) assert.ok(LANGUAGE_SETTINGS[lang][key]?.includes(value), `${id}: ${key} ${value}`);
+  }
+}
 
 // 7. COR-001: findings from people and projects survive every run; the toolkit's own are replaced.
 if (group === 'findings') {
@@ -231,9 +238,15 @@ if (group === 'input') {
   }
   save(example());
   const cfg = join(dir, 'config.json');
-  for (const bad of [null, { links: { allowedPrefixes: 'https://example.org/' } }, { freshness: { maxAgeHours: 'a day' } }, { sources: { excludedDomains: [5] } }]) {
+  for (const bad of [null, { links: { allowedPrefixes: 'https://example.org/' } }, { freshness: { maxAgeHours: 'a day' } }, { sources: { excludedDomains: [5] } },
+    { languages: { cs: 'ty' } }, { languages: { cs: { address: 'tykani' } } }, { languages: { en: { variant: 'British' } } }]) {
     save(bad, cfg);
     assert.equal(cli(['--write'], cfg).status, 2, JSON.stringify(bad));
+  }
+  // Left out or null is a choice, not a mistake.
+  for (const languages of [{ cs: { address: 'vy' }, en: { variant: 'en-US' } }, { cs: {}, en: { variant: null } }]) {
+    save({ ...config, languages }, cfg);
+    assert.notEqual(cli([], cfg).status, 2, JSON.stringify(languages));
   }
   assert.equal(cli(['--now', 'soon']).status, 2);
   assert.equal(cli(['--hash']).status, 0);
@@ -405,6 +418,10 @@ if (group === 'drafts' || group === 'records') {
 // and then retried. It shows that the records are enough to recover; it does not prove that an agent follows them.
 if (!group) {
   class Interrupted extends Error {}
+  // The two ways to write media, as TryPost describes its tools: attaching appends, an update replaces the list.
+  const upload = ([sha256, altText]) => ({ id: `m${sha256}`, sha256, altText });
+  const attach = (d, item) => { d.media.push(upload(item)); };
+  const update = (d, { media, ...fields }) => { Object.assign(d, fields, media ? { media: media.map(upload) } : {}); };
   const flow = (disk, remote, stopAt, blind = false) => {
     let step = 0;
     const tick = () => { if (step++ === stopAt) throw new Interrupted(); };
@@ -452,12 +469,14 @@ if (!group) {
         && (same(mine(d), sent.media.map((m) => [m.sha256, m.altText])) || same(mine(d), wanted()));
       if (!ours) { reports.push(`${network}: not ours to change`); continue; }
       if (!d.note) { tick(); d.note = post.id; }
-      tick();
-      Object.assign(d, { text: text(network), scheduledAt: date() });
-      if (!same(mine(d), wanted())) {
-        tick();
-        d.media = wanted().map(([sha256, altText]) => ({ id: `m${sha256}`, sha256, altText }));
-      }
+      // One call with everything that changed; the first image of a new draft is attached instead.
+      const changed = {};
+      if (d.text !== text(network)) changed.text = text(network);
+      if (d.scheduledAt !== date()) changed.scheduledAt = date();
+      const empty = d.media.length === 0;
+      if (!empty && !same(mine(d), wanted())) changed.media = wanted();
+      if (Object.keys(changed).length) { tick(); update(d, changed); }
+      if (empty) for (const item of wanted()) { tick(); attach(d, item); }
       sent.media = structuredClone(d.media);
       store();
       Object.assign(record, { sent: { text: d.text, scheduledAt: d.scheduledAt, media: structuredClone(d.media) }, draftHash: draftPlan(pkg, post, {}, file)[network].draftHash });
@@ -510,6 +529,15 @@ if (!group) {
     change(disk);
     interrupted(disk, remote, at);
     settled(disk, remote, `update, step ${at}`);
+  }
+
+  // An image taken out of the package leaves the draft too.
+  {
+    const disk = structuredClone(clean);
+    const remote = structuredClone(finished);
+    edit(disk, (post) => { post.media = []; });
+    assert.deepEqual(flow(disk, remote).reports, []);
+    for (const d of remote) assert.deepEqual(d.media, [], 'a removed image stayed on the draft');
   }
 
   // What the owner touched stays exactly as it is, and a deleted draft is not created again.

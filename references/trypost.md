@@ -19,8 +19,8 @@ Neither guard covers fields inside an allowed call: `update-post-tool` can chang
 | `list-labels-tool` | The project's labels (labels are created by the owner) |
 | `list-posts-tool`, `get-post-tool` | Find existing drafts (D2), read a draft before and after every write |
 | `create-post-tool`, `create-posts-tool` | Create drafts |
-| `update-post-tool` | Update an unscheduled draft's text, media or suggested date |
-| `request-media-upload-tool`, `attach-media-from-upload-tool` | Upload rendered images with alt text |
+| `update-post-tool` | Update an unscheduled draft's text, media or suggested date. A `media` list replaces all of the draft's media |
+| `request-media-upload-tool`, `attach-media-from-upload-tool` | Upload rendered images with alt text. Attaching adds to the media already there |
 | `preview-post-tool` | Read the network preview back before handing over |
 | `create-post-note-tool`, `list-post-notes-tool` | Leave the reasoning, warnings and sources for the reviewer |
 
@@ -60,11 +60,15 @@ Save the package file after each step, not at the end. An interrupted run can th
 1. **Before the create call,** add the record to `trypost.posts[]`: `network`, `accountId`, `attemptedAt` and `sent` with the text and date about to be sent. It has no `postId` yet. When one call creates several networks' drafts, add all their records first.
 2. **After the response,** save each returned `postId`, and `postGroupId` if there is one. A network missing from the response keeps its record without an ID. Remove a record only when TryPost clearly refused that draft (a validation error, for example); a timeout or a lost connection is not a refusal.
 3. **Add the note** at once: it holds the post's `id`, which is how a later run recognises the draft. It also gives the package ID, the pillar, the reason for the choice, the claims with their status, the open warnings and the freshness time. Check `list-post-notes-tool` first, so that a repeated run does not add it twice.
-4. **Attach media,** and save each item's `id`, `sha256` and `altText` in `sent.media` as it is attached.
-5. **Read the draft back.** When text, date, media and alt text are all there, save what TryPost returned as `sent`, and the `draftHash` that `--drafts` printed. Only then is the draft complete.
+4. **Attach media** the draft does not have yet, and save each item's `id`, `sha256` and `altText` in `sent.media` as it is attached.
+5. **Read the draft back.** When text, date, media and alt text are all there, save what TryPost returned as `sent`, and the `draftHash` that `--drafts` printed. Only then is the draft complete. If something differs, save no `draftHash` and report it.
 6. **When every connected network of the post is complete,** save `trypost.contentHash` (`--hash`).
 
-An update follows steps 4 to 6 on the same `postId`; the old `draftHash` stays until the new one replaces it.
+**An update** replaces steps 1 to 4 with one `update-post-tool` call on the same `postId`, then follows steps 5 and 6. The old `draftHash` stays until the new one replaces it. In the call:
+
+- Send only what changed (text, date, media) and no `status`. What is left out stays as it is.
+- When any media changed, including alt text or order, send the complete `media` list as the draft should have it: a kept image by its TryPost `id`, a new one by its `upload_token`, each with its alt text, and an empty list when none is left. Never use `attach-media-from-upload-tool` to replace an image: the old one would stay beside it.
+- Save `sent.media` from the response at once.
 
 ### The owner's edits come first
 
