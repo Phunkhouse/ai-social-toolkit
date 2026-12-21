@@ -34,6 +34,7 @@ Threads of replies on X and Bluesky are off by default until the project wants t
 
 ## Hashtags
 
+- Written in the text, or in the variant's `hashtags` list. A listed tag that the text does not have is published after it: a blank line, then the tags with spaces between them. Limits and counts include them.
 - Chosen from the project's list (`config.json` → `hashtags.allowed`), never invented per post.
 - Never trending tags, unrelated tags or people's names.
 - Without diacritics where networks normalise them badly (`#filmovaklasika`, not `#filmováklasika`); CamelCase on Mastodon for screen readers.

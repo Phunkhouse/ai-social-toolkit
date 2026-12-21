@@ -17,7 +17,7 @@ Make the package safe to draft. Blockers are fixed, never overridden; warnings g
    ```
 
    `<toolkit>` is this skill folder's physical path resolved through any symlink, two levels up. It writes `checks` into the package and exits 1 while a blocker is open.
-3. **Run the project's own check** if `config.json` names `projectCheck` (it may need `--revalidate` for fresh project data). Its findings are merged into the same `checks` objects with `source: "project"`.
+3. **Run the project's own check** if `config.json` names `projectCheck` (it may need `--revalidate` for fresh project data). Its findings are merged into the same `checks` objects with `source: "project"`. When it rechecks project data, it also sets each post's `freshness`; never set `state` to `valid` by hand to clear S4. If it changed `freshness`, run step 2 again.
 4. **Apply the manual checks** the scripts cannot: F1 (every statement in the copy has a source, including details that arrived with a rewrite), F2, F4 (no third-party wording or close paraphrase), F5, F7, W8 and W9. Record each finding on its post with `source: "manual"`. The checker never removes these, so first reread each manual finding already there, and each one without a `source`, against the final post: remove it only when you have applied that check again and it is resolved.
 5. **Review the media** of every post that has any, once the files exist. Open each file next to the final text of each network that uses it:
    - text and image complete each other and agree (`../../references/editorial.md`, "Text and image"); fix a clash, and put a doubt you cannot settle in `review.notes` for the owner;

@@ -77,7 +77,7 @@
       "required": ["text"],
       "properties": {
         "text": { "type": "string" },
-        "hashtags": { "type": "array", "items": { "type": "string" } },
+        "hashtags": { "type": "array", "items": { "type": "string" }, "description": "Published after the text, except those already in it" },
         "link": { "type": ["string", "null"] }
       }
     },

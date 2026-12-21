@@ -8,7 +8,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkPackage, contentHash, draftPlan, LANGUAGE_SETTINGS, packageSchema, shapeErrors } from './check-package.mjs';
+import { checkPackage, contentHash, draftPlan, LANGUAGE_SETTINGS, packageSchema, publishedText, shapeErrors } from './check-package.mjs';
 
 // Starting the command is slow, so the independent groups that do it run side by side, each in its own process
 // and temporary folder. Without an argument this file starts them all; `node <this file> records` runs one.
@@ -92,6 +92,40 @@ assert.equal(s3('Wednesday 24 November.', 'en'), 1);
   };
   walk(packageSchema, 'package');
   assert.deepEqual(shapeErrors(read('templates/examples/package.example.json')), []);
+}
+
+// Tags in the separate hashtags list count like tags in the text, once each.
+{
+  const tagged = (network, text, hashtags, cfg = {}) => {
+    const pkg = read('templates/examples/package.example.json');
+    pkg.posts[0].copy.networks = { [network]: { text, hashtags, link: 'https://example.org/' } };
+    const f = checkPackage(pkg, cfg, { now }).postFindings.get(0);
+    return [...f.blockers, ...f.warnings].filter((x) => ['P1', 'W5'].includes(x.id)).map((x) => `${x.id} ${x.message}`);
+  };
+  const six = ['#a', '#b', '#c', '#d', '#e', '#f'];
+  assert.deepEqual(tagged('instagram', 'Hotovo.', six), ['P1 6 hashtags; Instagram accepts 5 through TryPost']);
+  assert.deepEqual(tagged('instagram', 'Hotovo. #A #b', ['#a', '#b', 'c']), []);
+  assert.deepEqual(tagged('instagram', 'Hotovo.', ['#a', '#b', '#other'], { hashtags: { allowed: ['#a', '#b'] } }), ['W5 hashtags not on the project list: #other']);
+  // 290 characters, a blank line and an eight-character tag are exactly Bluesky's 300.
+  assert.deepEqual(tagged('bluesky', 'x'.repeat(290), ['#filmovy']), ['W5 1 hashtags, preferred 0–0']);
+  assert.ok(tagged('bluesky', 'x'.repeat(291), ['#filmovy']).includes('P1 301 characters, limit 300'));
+  // #filmy in the text is not #film from the list.
+  assert.equal(publishedText({ text: 'Dnes #filmy', hashtags: ['#film', 'film', ' '] }), 'Dnes #filmy\n\n#film');
+  for (const hashtags of [undefined, null, [], ['#Filmy']]) assert.equal(publishedText({ text: 'Dnes #filmy', hashtags }), 'Dnes #filmy');
+}
+
+// Freshness: a post the project found changed is blocked however recent the check; W11 covers the rest.
+{
+  const fresh = (state) => {
+    const pkg = read('templates/examples/package.example.json');
+    pkg.posts[0].freshness.state = state;
+    const f = checkPackage(pkg, config, { now }).postFindings.get(0);
+    return [...f.blockers, ...f.warnings].map((x) => x.id);
+  };
+  assert.deepEqual(fresh('invalid'), ['S4']);
+  assert.deepEqual(fresh('needs-revalidation'), ['W11']);
+  assert.deepEqual(fresh('valid'), []);
+  assert.deepEqual(fresh('unchecked'), []);
 }
 
 // The rest runs the command as a person would: a file on disk, --write, exit codes.
@@ -237,6 +271,19 @@ if (group === 'input') {
     assert.equal(readFileSync(pkgFile, 'utf8'), bad);
   }
   save(example());
+  // Another contract is refused in every mode; a missing one is still C1.
+  const foreign = JSON.stringify(example((pkg) => { pkg.contract = 'other-social/1'; }));
+  for (const mode of ['--write', '--drafts', '--hash', '--json']) {
+    save(foreign);
+    const { status, stdout, stderr } = cli([mode]);
+    assert.equal(status, 2, mode);
+    assert.match(stderr, /other-social\/1/);
+    assert.equal(stdout, '', mode);
+    assert.equal(readFileSync(pkgFile, 'utf8'), foreign, mode);
+  }
+  save(example((pkg) => { delete pkg.contract; }));
+  assert.equal(cli([]).status, 1);
+  save(example());
   const cfg = join(dir, 'config.json');
   for (const bad of [null, { links: { allowedPrefixes: 'https://example.org/' } }, { freshness: { maxAgeHours: 'a day' } }, { sources: { excludedDomains: [5] } },
     { languages: { cs: 'ty' } }, { languages: { cs: { address: 'tykani' } } }, { languages: { en: { variant: 'British' } } }]) {
@@ -363,6 +410,12 @@ if (group === 'drafts' || group === 'records') {
     next.posts[0].copy.networks.bluesky.text += ' Opravdu.';
     save(next);
     assert.match(cli().stdout, /W12 \[bluesky\].*open; an earlier W12/);
+
+    // A tag added to the separate list changes its own network's draft, and the plan gives the text to send.
+    const tagged = attempt((post) => { post.copy.networks.facebook.hashtags = ['#exampleapp']; });
+    assert.deepEqual(tagged.actions, { facebook: 'update', bluesky: 'unchanged' });
+    assert.equal(tagged.plan.facebook.text, `${done.posts[0].copy.networks.facebook.text}\n\n#exampleapp`);
+    assert.equal('text' in tagged.plan.bluesky, false);
 
     // Unfinished and older records are finished, not skipped or created again.
     assert.deepEqual(attempt((post) => { delete post.trypost.posts[1].draftHash; }).actions, { facebook: 'unchanged', bluesky: 'finish' });
