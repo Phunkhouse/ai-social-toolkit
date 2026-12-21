@@ -71,7 +71,7 @@ A second reading after the first draft of the whole period, before the checks an
 **Each post**
 
 - [ ] Every network has its own purpose.
-- [ ] The text and the image complete each other instead of repeating each other.
+- [ ] An image that already exists completes the text ([text and image](#text-and-image)). One still to be rendered is not judged here: leave it to the media review in `social-check` and say that it is open.
 
 **The period**
 
@@ -85,9 +85,19 @@ A second reading after the first draft of the whole period, before the checks an
 
 Fix what you find. Do not hand over the filled-in list; pass on only real doubts, as W8 or W9.
 
+## Text and image
+
+Compare the two only when both exist: during the self-review for a photo or screenshot chosen in advance, otherwise in the media review after rendering. A post without media skips this. Open the file itself; the template, the render data or the alt text is not enough.
+
+- **They complete each other.** The caption's first line does not repeat the headline in the image, and each still makes sense beside the other. Compare every network's variant that uses the image.
+- **They agree.** Names, dates, times and prices in the image match the final text and the package.
+- **They share a tone.** A joke in one does not land on a serious picture in the other, and the image does not give the punchline away.
+
+When they clash, change whichever is weaker, then check again: a changed text needs its checks, and a changed image needs its media review.
+
 ## Revisions
 
 - **Compare** with the previous version and with what the owner actually said. Change what the feedback names, and keep what works word for word.
 - **Suggested wording is a suggestion.** Check it against the claims like your own. When you depart from it, say so and why.
-- **Run the checks again** after the last change to the copy, so that `checks` describes the final text.
+- **Run the checks again** after the last change to the copy or the media, so that `checks` describes the final post. A changed text is compared with its image again, and an image that shows changed wording or facts is rendered again.
 - **Stop** when the remaining changes would not matter to a reader. Different is not better.

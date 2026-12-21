@@ -9,7 +9,7 @@ One period (usually a week), from project data to unpublished TryPost drafts. Th
 | Same day | Claude (`social-research`) | Research claims for the chosen posts | `research[]` |
 | Same day | Claude (`social-write`) | Copy per network and language, then the editorial self-review | `posts[].copy` |
 | Same day | Claude (`social-check`) | Generic and project checks; fix blockers | `checks` |
-| Same day, optional | Claude: `<render command>` | Render graphics | `posts[].media` |
+| Same day, optional | Claude: `<render command>`, then `social-check` again | Render graphics; compare them with the final copy | `posts[].media`, `checks` |
 | Same day | Claude (`social-draft`) | TryPost drafts, dated with suggested slots; manual export for unconnected networks | `posts[].trypost` |
 | Before scheduling | Owner | Revalidate if needed, review against the checklist, edit, schedule or publish | The only publishing step |
 | <morning of a post, optional> | <freshness hook> | Recheck project data; alert only when something changed | <email/notification> |

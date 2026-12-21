@@ -2,7 +2,7 @@
 
 Two kinds, with different weight (see [method.md](method.md#five-principles)). IDs are stable across projects; a project adds its own with a prefix of its choice (Kultomat uses `S` for screenings, `T` for same-day posts) and lists them in `docs/social/review-checklist.md`.
 
-`scripts/check-package.mjs` runs the checks marked **auto** and writes the results into the package with `--write`. It exits 1 while any blocker is open. Checks marked **manual** are applied by Claude while writing and by the owner in review. A project's own checks run as its `config.json` → `projectCheck` command.
+`scripts/check-package.mjs` runs the checks marked **auto** and writes the results into the package with `--write`. It exits 1 while any blocker is open. Checks marked **manual** are applied by Claude while writing, or once the file exists for those about media (P2), and by the owner in review. A project's own checks run as its `config.json` → `projectCheck` command.
 
 ## Blockers
 

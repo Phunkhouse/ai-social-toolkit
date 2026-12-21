@@ -19,7 +19,7 @@ The rules every social skill follows, whatever the project. A project's playbook
 | 3. Research | `social-research` | `research[]` claims | Conflicting claims go to the owner |
 | 4. Write | `social-write` | `posts[].copy` per network and language, after an editorial [self-review](editorial.md#self-review) | — |
 | 5. Check | `social-check` | `checks` on the package and each post | Warnings are listed for the owner |
-| 6. Render (optional) | the project's renderer | `posts[].media` with hashes and alt text | — |
+| 6. Render (optional) | the project's renderer, then `social-check` again with its media review | `posts[].media` with hashes and alt text, `checks` | — |
 | 7. Draft | `social-draft` | `posts[].trypost` | Owner reviews, edits, schedules, publishes |
 | 8. Recheck (optional) | the project's freshness hook | an alert only when something changed | Owner fixes or withdraws |
 
