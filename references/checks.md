@@ -10,7 +10,7 @@ A post with a blocker does not reach TryPost. There is no override; the cause is
 
 | ID | Blocks when | Run |
 | --- | --- | --- |
-| C1 | The package or a post lacks a required field, or a value has the wrong type | auto |
+| C1 | The package or a post lacks a field that [`package.schema.json`](../templates/package.schema.json) requires, required text is blank, or a value has the wrong type or format | auto |
 | S1 | A post names a `subjectRef` that is not in `sources.items` | auto |
 | S2 | A post's `intendedDate` is outside the package period, or after a named item's `validUntil` | auto |
 | S3 | A weekday name does not match its date (*čtvrtek 19. 11.* must be a Thursday; *Monday 16 November* a Monday) | auto (cs, en) |
@@ -31,7 +31,7 @@ A post with a blocker does not reach TryPost. There is no override; the cause is
 
 ## Warnings
 
-Shown to the owner with the reason; the owner keeps the post, changes it or drops it. Keeping a post despite a warning needs a one-line reason in `checks.acknowledged` (`{ "id", "reason", "by", "at" }`); it informs next week's choices and is not a gate.
+Shown to the owner with the reason; the owner keeps the post, changes it or drops it. Keeping a post despite a warning needs a one-line reason in [`checks.acknowledged`](#acknowledgements); it informs next week's choices and is not a gate.
 
 | ID | Warns when | Run |
 | --- | --- | --- |
@@ -52,4 +52,24 @@ Shown to the owner with the reason; the owner keeps the post, changes it or drop
 
 ## Where results go
 
-Findings about one post go on that post (`posts[].checks`); findings about the package go in the package's own `checks`. Each finding is `{ "id", "message", "rule"?, "network"?, "lang"? }`.
+Findings about one post go on that post (`posts[].checks`); findings about the package go in the package's own `checks`. Each finding is `{ "id", "message", "source", "rule"?, "network"?, "lang"? }`. `source` names its owner, and only the owner removes it:
+
+| `source` | Written by | Removed when |
+| --- | --- | --- |
+| `toolkit` | `scripts/check-package.mjs` | Every run replaces all of them |
+| `project` | The project's own checker | Its next run replaces them. It must set this `source` and leave other findings alone |
+| `manual` | Claude or the owner, for the manual checks | Someone applied that check again to the final post and it is resolved; a changed text alone is not enough |
+
+A finding without a `source` is kept and treated as manual. A blocker from any source keeps the exit code at 1.
+
+C1 differs from the schema in three places: an optional field may be `null`, a missing `checks` is created rather than reported, and missing alt text or rights are reported once, as M2 and F6. Unusable input (not JSON, not an object, a config value of the wrong type) is exit 2, and the package is not rewritten.
+
+## Acknowledgements
+
+An acknowledgement covers one warning. Copy `id`, `message` and, where present, `network` and `rule` from the warning, then add the owner's `reason`, `by` and `at`:
+
+```json
+{ "id": "W1", "network": "facebook", "rule": "en.em-dash", "message": "<copied from the warning>", "reason": "Quoting the original title", "by": "owner", "at": "2026-11-21" }
+```
+
+A different warning with the same ID stays open: another network, another rule, another word. Entries are never removed or rewritten. One that no longer matches, or an older one with only an `id`, is history: the checker shows its reason beside the open warning, and the owner decides whether it still holds. An acknowledgement never applies to a blocker. Why: [decision 0003](../docs/decisions/0003-finding-lifecycle.md).
