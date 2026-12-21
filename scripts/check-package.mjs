@@ -110,6 +110,20 @@ export function shapeErrors(value, schema = packageSchema, path = '', out = []) 
   return out;
 }
 
+// What the network gets: the text, then the tags of the separate hashtags list that the text does not have yet.
+export function publishedText(variant) {
+  const text = typeof variant?.text === 'string' ? variant.text : '';
+  const present = new Set((text.match(HASHTAG_RE) || []).map((t) => t.toLowerCase()));
+  const added = [];
+  for (const tag of asArray(variant?.hashtags)) {
+    const name = typeof tag === 'string' ? tag.trim().replace(/^#+/, '') : '';
+    if (!name || present.has(`#${name}`.toLowerCase())) continue;
+    present.add(`#${name}`.toLowerCase());
+    added.push(`#${name}`);
+  }
+  return added.length ? `${text}\n\n${added.join(' ')}` : text;
+}
+
 export function contentHash(post) {
   const networks = isObject(post?.copy?.networks) ? post.copy.networks : {};
   const payload = Object.keys(networks).sort().map((n) => [n, networks[n]?.text ?? '', networks[n]?.link ?? null]);
@@ -135,9 +149,10 @@ function mediaHashes(post, hashFile) {
 
 // Everything one network's draft is made of. contentHash covers only text and links, and keeps that meaning.
 function draftHash(pkg, post, network, hashes) {
-  const { text, link } = post.copy.networks[network];
+  const { link } = post.copy.networks[network];
+  const text = publishedText(post.copy.networks[network]);
   const media = asArray(post.media).map((m, i) => [hashes[i], m?.altText ?? '']);
-  const payload = ['draft/1', network, text ?? '', link ?? null, post.intendedDate ?? null, post.intendedTime ?? null, pkg.period?.timeZone ?? null, media];
+  const payload = ['draft/1', network, text, link ?? null, post.intendedDate ?? null, post.intendedTime ?? null, pkg.period?.timeZone ?? null, media];
   return `sha256:${sha256(JSON.stringify(payload))}`;
 }
 
@@ -188,10 +203,12 @@ export function draftPlan(pkg, post, config = {}, hashFile = () => null, idOwner
     } else if (problem) set('stop', problem);
     else {
       const hash = draftHash(pkg, post, network, hashes);
-      if (!entry) set('create', 'no draft is recorded', { draftHash: hash });
-      else if (!isText(entry.draftHash)) set('finish', 'the draft is not recorded as complete', { draftHash: hash });
-      else if (entry.draftHash !== hash) set('update', 'the copy, media, alt text or date changed since the draft was completed', { draftHash: hash });
-      else set('unchanged', 'the package has not changed since the draft was completed', { draftHash: hash });
+      const text = publishedText(networks[network]);
+      const due = { draftHash: hash, ...(text === (networks[network].text ?? '') ? {} : { text }) };
+      if (!entry) set('create', 'no draft is recorded', due);
+      else if (!isText(entry.draftHash)) set('finish', 'the draft is not recorded as complete', due);
+      else if (entry.draftHash !== hash) set('update', 'the copy, media, alt text or date changed since the draft was completed', due);
+      else set('unchanged', 'the package has not changed since the draft was completed', due);
     }
   }
   return plan;
@@ -415,9 +432,10 @@ export function checkPackage(pkg, config = {}, options = {}) {
 
       // P1: length and Instagram hashtags
       const limit = netConfig.maxLength || DEFAULT_LIMITS[network];
-      const length = textLength(text, network);
+      const published = publishedText(variant);
+      const length = textLength(published, network);
       if (limit && length > limit) b(f, 'P1', `${length} characters, limit ${limit}`, { network });
-      const tags = text.match(HASHTAG_RE) || [];
+      const tags = published.match(HASHTAG_RE) || [];
       if (network === 'instagram' && tags.length > 5) b(f, 'P1', `${tags.length} hashtags; Instagram accepts 5 through TryPost`, { network });
 
       // W5: hashtags
@@ -475,9 +493,12 @@ export function checkPackage(pkg, config = {}, options = {}) {
       }
     }
 
-    // W11: freshness
+    // S4, W11: freshness
+    const state = post.freshness?.state;
+    if (state === 'invalid') b(f, 'S4', 'the project data behind this post changed (freshness.state is invalid): fix or drop the post, then revalidate it');
     const validated = Date.parse(post.freshness?.validatedAt || pkg.sources?.exportedAt || '');
-    if (Number.isNaN(validated)) w(f, 'W11', 'no freshness time: revalidate project data before drafting');
+    if (state === 'needs-revalidation') w(f, 'W11', 'freshness.state is needs-revalidation: revalidate project data before drafting');
+    else if (Number.isNaN(validated)) w(f, 'W11', 'no freshness time: revalidate project data before drafting');
     else if ((now - validated) / 3600000 > maxAgeHours) {
       w(f, 'W11', `project data last validated ${Math.round((now - validated) / 3600000)} h ago (window ${maxAgeHours} h)`);
     }
@@ -587,6 +608,9 @@ function main() {
   const pkgPath = resolve(args.package);
   const pkg = readJson(pkgPath, 'package');
   if (!isObject(pkg)) fail(`Not a package: ${args.package} holds ${typeName(pkg)}, expected an object`);
+  // Another contract has other fields: checks would miss them, --write would add findings its own checker keeps.
+  const { const: contract } = packageSchema.properties.contract;
+  if (isText(pkg.contract) && pkg.contract !== contract) fail(`Not a ${contract} package: ${args.package} is ${pkg.contract}. Use its own project's checker`);
   const config = args.config ? readJson(resolve(args.config), 'config') : {};
   const badConfig = configErrors(config);
   if (badConfig.length) fail(`Cannot use config ${args.config}: ${badConfig.join('; ')}`);

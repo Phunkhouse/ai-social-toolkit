@@ -46,6 +46,8 @@ Publishing and approval (`publish-post-tool`, `approve-post-tool`, `reject-post-
    | `leave` | The post was dropped or the network removed, but a draft exists: tell the owner |
    | `stop` | Write nothing for this network; the reason says why. For an unknown draft ID, see [recovery](#recovery) |
 
+   When a variant has tags in its separate `hashtags` list, the action also gives `text`: the text with those tags. Wherever this contract speaks of the package's text, use that one, exactly as printed.
+
 3. Before every write to an existing draft, read it with `get-post-tool` and apply [the owner's edits come first](#the-owners-edits-come-first).
 4. Write in the [recorded order](#recorded-order). One draft per network per post, status `draft`, dated with the suggested slot (`intendedDate` and `intendedTime` in the package's time zone, sent as UTC), with the project label.
 5. Upload media from local files only. Pass alt text every time a media item is sent, also when reusing its ID: the ID alone does not carry it.
@@ -102,10 +104,10 @@ A record without a `postId` (D2) means that a create call was about to be sent a
 | | Ensured by |
 | --- | --- |
 | A record without an ID, a repeated ID or a second record for a network blocks the post (D2) | The checker, from the package alone |
-| A change to text, link, media file, alt text, date, time or time zone is noticed (`update`, W12) | The checker, from the package and the local files |
+| A change to text, hashtags, link, media file, alt text, date, time or time zone is noticed (`update`, W12) | The checker, from the package and the local files |
 | A publish, approve, schedule or delete tool cannot be called | The Claude Code deny list and the TryPost member's role |
 | The search before creating, saving after each step, comparing with `sent`, leaving non-drafts alone, never sending a status other than `draft` through an allowed tool | This contract only. No script talks to TryPost |
 
 ## Networks TryPost does not post to
 
-When a network is not connected, `social-draft` writes a Markdown file beside the package with each post's text, suggested day and time, character count, media and alt text, for posting by hand. It is generated, never edited.
+When a network is not connected, `social-draft` writes a Markdown file beside the package with each post's text (with its `hashtags`, as `--drafts` gives it), suggested day and time, character count, media and alt text, for posting by hand. It is generated, never edited.

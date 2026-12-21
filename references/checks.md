@@ -14,6 +14,7 @@ A post with a blocker does not reach TryPost. There is no override; the cause is
 | S1 | A post names a `subjectRef` that is not in `sources.items` | auto |
 | S2 | A post's `intendedDate` is outside the package period, or after a named item's `validUntil` | auto |
 | S3 | A weekday name does not match its date (*čtvrtek 19. 11.* must be a Thursday; *Monday 16 November* a Monday) | auto (cs, en) |
+| S4 | The project's recheck found that the data behind a post changed, was cancelled or is gone (`freshness.state` is `invalid`). Only a recheck that passes sets the state back to `valid` | auto |
 | F1 | A post's `claimIds` names a claim that does not exist; or (manual) a statement in the copy has no source at all | auto + manual |
 | F2 | A `conflicting` claim is stated as plain fact | manual (auto raises W4) |
 | F3 | A claim's source is on the project's excluded list (`sources.excludedDomains`) | auto |
@@ -24,7 +25,7 @@ A post with a blocker does not reach TryPost. There is no override; the cause is
 | M1 | A network variant lacks a link where the project's config requires one (`networks.<n>.requireLink`) | auto |
 | M2 | A media item has no alt text | auto |
 | L1 | A link does not start with one of `links.allowedPrefixes` | auto |
-| P1 | A text exceeds the network's limit (the account's `max_content_length` from TryPost wins over the default), or Instagram has more than 5 hashtags | auto |
+| P1 | A text exceeds the network's limit (the account's `max_content_length` from TryPost wins over the default), or Instagram has more than 5 hashtags. Both count the tags in the [`hashtags` list](channels.md#hashtags) | auto |
 | P2 | A media item's format or size is not accepted by its network (TryPost's `list-content-types-tool`) | manual |
 | D1 | A post ID is used twice in the package or exists in an earlier package (`--history <dir>`) | auto |
 | D2 | The record of a post's TryPost drafts is not safe to write from: a `trypost.contentHash` without `trypost.posts`, a record without a `postId` or a network, two records for one network, or one `postId` recorded twice. See [recovery](trypost.md#recovery) | auto |
@@ -45,10 +46,10 @@ Shown to the owner with the reason; the owner keeps the post, changes it or drop
 | W8 | A phrase reads translated, stiff or machine-written; the wrong form of address; a forced joke or idiom; a question added only for engagement | manual (Claude flags its own doubts) |
 | W9 | Humour on a topic the brand voice marks as "none", or the same [joke mechanism](editorial.md#humour-that-comes-from-the-material) in two posts of the period | manual |
 | W10 | The same subject dominates the period: in more than two posts, or on consecutive days | auto |
-| W11 | A post's `freshness.validatedAt` (or the package's `sources.exportedAt`) is missing or older than the project's freshness window (`freshness.maxAgeHours`) | auto |
+| W11 | A post's `freshness.validatedAt` (or the package's `sources.exportedAt`) is missing or older than the project's freshness window (`freshness.maxAgeHours`), or `freshness.state` is `needs-revalidation` | auto |
 | W12 | A draft is behind the package: its copy, media, alt text or date changed, or it was never recorded as complete. `social-draft` will compare and update it | auto |
 
-`node scripts/check-package.mjs --hash <package.json>` prints each post's content hash (text and links), the value `social-draft` stores in `trypost.contentHash`. `--drafts` prints what each network's draft needs and its `draftHash`, which also covers media, alt text and the intended date; it exits 1 when a network must be left alone ([draft flow](trypost.md#draft-flow)).
+`node scripts/check-package.mjs --hash <package.json>` prints each post's content hash (text and links, without the separate `hashtags` list), the value `social-draft` stores in `trypost.contentHash`. `--drafts` prints what each network's draft needs and its `draftHash`, which also covers the `hashtags` list, media, alt text and the intended date; it exits 1 when a network must be left alone ([draft flow](trypost.md#draft-flow)).
 
 ## Where results go
 
@@ -62,7 +63,7 @@ Findings about one post go on that post (`posts[].checks`); findings about the p
 
 A finding without a `source` is kept and treated as manual. A blocker from any source keeps the exit code at 1.
 
-C1 differs from the schema in three places: an optional field may be `null`, a missing `checks` is created rather than reported, and missing alt text or rights are reported once, as M2 and F6. Unusable input (not JSON, not an object, a config value of the wrong type, or an unknown form of address or English variant) is exit 2, and the package is not rewritten.
+C1 differs from the schema in three places: an optional field may be `null`, a missing `checks` is created rather than reported, and missing alt text or rights are reported once, as M2 and F6. Unusable input (not JSON, not an object, a package of another contract, a config value of the wrong type, or an unknown form of address or English variant) is exit 2, and the package is not rewritten.
 
 ## Acknowledgements
 
