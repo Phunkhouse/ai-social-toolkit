@@ -5,7 +5,7 @@
 // Exit codes: 0 no open blockers, 1 open blockers, 2 usage or read error.
 
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync, existsSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -38,6 +38,7 @@ function parseArgs(argv) {
     else if (a === '--config' || a === '--history' || a === '--now') {
       if (!argv[i + 1]) usage(`${a} needs a value`);
       args[a.slice(2)] = argv[++i];
+      if (a === '--now' && Number.isNaN(Date.parse(args.now))) usage(`--now is not a date-time: ${args.now}`);
     } else if (a === '--help' || a === '-h') usage();
     else if (a.startsWith('--')) usage(`Unknown option ${a}`);
     else if (args.package) usage('Only one package at a time');
@@ -57,9 +58,56 @@ function readJson(path, label) {
 }
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
-const isDate = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`));
+const isDate = (v) => {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const t = Date.parse(`${v}T00:00:00Z`);
+  return !Number.isNaN(t) && new Date(t).toISOString().startsWith(v); // refuses 31 February
+};
+const isDateTime = (v) => typeof v === 'string' && isDate(v.slice(0, 10)) && !Number.isNaN(Date.parse(v));
+const asArray = (v) => (Array.isArray(v) ? v : []);
 const dayOf = (v) => (typeof v === 'string' ? v.slice(0, 10) : null);
 const addDays = (date, n) => new Date(Date.parse(`${date}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+
+// C1: the package against templates/package.schema.json. Supports only the keywords that file uses; the
+// self-test fails when the schema gains another one. Two deliberate differences: null counts as absent for an
+// optional field, and required text may not be blank.
+export const packageSchema = readJson(join(toolkitDir, 'templates', 'package.schema.json'), 'package schema');
+const typeName = (v) => (v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v);
+// Not reported as missing: the checker creates `checks` itself, and M2 and F6 report alt text and rights.
+const NOT_C1 = /(^|\.)checks$|(^|\.)media\[\d+\]\.(altText|rights|rights\.basis)$/;
+
+export function shapeErrors(value, schema = packageSchema, path = '', out = []) {
+  if (schema.$ref) return shapeErrors(value, packageSchema.$defs[schema.$ref.split('/').pop()], path, out);
+  const fail = (message) => out.push({ path, message: `${path || 'package'} ${message}` });
+  const types = schema.type && [schema.type].flat();
+  if (types && !types.includes(typeName(value))) fail(`must be ${types.join(' or ')}, found ${typeName(value)}`);
+  else if ('const' in schema && value !== schema.const) fail(`must be ${JSON.stringify(schema.const)}, found ${JSON.stringify(value)}`);
+  else if (schema.enum && !schema.enum.includes(value)) fail(`must be one of ${schema.enum.join(', ')}, found ${JSON.stringify(value)}`);
+  else if (typeof value === 'string') {
+    if (schema.pattern && !new RegExp(schema.pattern, 'u').test(value)) fail(`must match ${schema.pattern}, found "${value}"`);
+    if (schema.format === 'date' && !isDate(value)) fail(`must be a real date (YYYY-MM-DD), found "${value}"`);
+    if (schema.format === 'date-time' && !isDateTime(value)) fail(`must be a date-time, found "${value}"`);
+  } else if (Array.isArray(value)) {
+    if (schema.items) value.forEach((v, i) => shapeErrors(v, schema.items, `${path}[${i}]`, out));
+  } else if (isObject(value)) {
+    const at = (key) => (path ? `${path}.${key}` : key);
+    for (const key of schema.required || []) {
+      if (NOT_C1.test(at(key)) && (value[key] == null || value[key] === '')) continue;
+      if (value[key] === undefined) out.push({ path: at(key), message: `${at(key)} is missing` });
+      else if (typeof value[key] === 'string' && !value[key].trim()) out.push({ path: at(key), message: `${at(key)} is empty` });
+    }
+    for (const [key, v] of Object.entries(value)) {
+      const required = schema.required?.includes(key);
+      const named = Object.hasOwn(schema.properties || {}, key);
+      if (v === undefined || (v === null && named && (!required || NOT_C1.test(at(key))))) continue;
+      if (required && typeof v === 'string' && !v.trim()) continue; // already reported
+      if (schema.propertyNames && !schema.propertyNames.enum.includes(key)) fail(`has an unknown key "${key}"`);
+      const child = named ? schema.properties[key] : schema.additionalProperties;
+      if (child) shapeErrors(v, child, at(key), out);
+    }
+  }
+  return out;
+}
 
 export function contentHash(post) {
   const networks = isObject(post?.copy?.networks) ? post.copy.networks : {};
@@ -147,11 +195,12 @@ function historyPostIds(dir, packageId) {
     let data;
     try {
       data = JSON.parse(readFileSync(join(dir, name), 'utf8'));
-    } catch {
+    } catch (error) {
+      console.error(`Skipped in history, so D1 does not cover it: ${name}: ${error.message}`);
       continue;
     }
     if (data?.contract !== 'social-package/1' || data.packageId === packageId) continue;
-    for (const p of data.posts || []) if (p?.id) ids.set(p.id, data.packageId);
+    for (const p of asArray(data.posts)) if (p?.id) ids.set(p.id, data.packageId);
   }
   return ids;
 }
@@ -164,18 +213,25 @@ export function checkPackage(pkg, config = {}, options = {}) {
   const b = (target, id, message, extra = {}) => target.blockers.push({ id, message, ...extra, source: 'toolkit' });
   const w = (target, id, message, extra = {}) => target.warnings.push({ id, message, ...extra, source: 'toolkit' });
 
-  // C1: package shape
-  if (pkg.contract !== 'social-package/1') b(packageFindings, 'C1', `contract must be "social-package/1", found ${JSON.stringify(pkg.contract)}`);
-  for (const key of ['packageId', 'project']) if (typeof pkg[key] !== 'string' || !pkg[key]) b(packageFindings, 'C1', `missing ${key}`);
+  // C1: shape. Errors inside a post go on that post; the rest, including a post that is not an object, on the package.
+  const items = asArray(pkg.sources?.items);
+  const research = asArray(pkg.research);
+  const posts = asArray(pkg.posts);
+  const shapeOfPost = new Map();
+  for (const { path, message } of shapeErrors(pkg)) {
+    const [, index, rest] = path.match(/^posts\[(\d+)\]\.?(.*)$/) || [];
+    if (index === undefined || !isObject(posts[index])) {
+      b(packageFindings, 'C1', message);
+      continue;
+    }
+    const network = rest.match(/^copy\.networks\.(\w+)/)?.[1];
+    if (!shapeOfPost.has(Number(index))) shapeOfPost.set(Number(index), []);
+    shapeOfPost.get(Number(index)).push([message.replace(/^posts\[\d+\]\.?/, ''), network ? { network } : {}]);
+  }
+  for (const i of items) {
+    if (typeof i?.validUntil === 'string' && !isDate(dayOf(i.validUntil))) b(packageFindings, 'C1', `validUntil of ${i.ref} must start with a real date (YYYY-MM-DD), found "${i.validUntil}"`);
+  }
   const period = isObject(pkg.period) ? pkg.period : {};
-  if (!isDate(period.from) || !isDate(period.to) || !period.timeZone) b(packageFindings, 'C1', 'period needs from, to (YYYY-MM-DD) and timeZone');
-  const items = Array.isArray(pkg.sources?.items) ? pkg.sources.items : [];
-  if (!Array.isArray(pkg.sources?.items)) b(packageFindings, 'C1', 'sources.items must be an array');
-  if (!pkg.sources?.exportedAt) b(packageFindings, 'C1', 'sources.exportedAt is missing');
-  const research = Array.isArray(pkg.research) ? pkg.research : [];
-  if (!Array.isArray(pkg.research)) b(packageFindings, 'C1', 'research must be an array');
-  const posts = Array.isArray(pkg.posts) ? pkg.posts : [];
-  if (!Array.isArray(pkg.posts)) b(packageFindings, 'C1', 'posts must be an array');
   const periodOk = isDate(period.from) && isDate(period.to);
 
   const itemsByRef = new Map(items.map((i) => [i?.ref, i]));
@@ -192,12 +248,9 @@ export function checkPackage(pkg, config = {}, options = {}) {
 
   // Claims: F3 on the package for every excluded source.
   for (const c of research) {
-    if (!c?.id || !c.subjectRef || !c.claim || !Array.isArray(c.sources) || !['confirmed', 'single-source', 'conflicting', 'owner'].includes(c.status)) {
-      b(packageFindings, 'C1', `claim ${c?.id ?? '(no id)'} needs id, subjectRef, claim, sources[] and a valid status`);
-      continue;
-    }
+    if (!Array.isArray(c?.sources)) continue; // C1
     if (c.status !== 'owner' && c.sources.length === 0) b(packageFindings, 'F1', `claim ${c.id} has no sources`);
-    for (const s of c.sources) if (s?.url && isExcluded(s.url)) b(packageFindings, 'F3', `claim ${c.id} cites an excluded source: ${s.url}`);
+    for (const s of c.sources) if (isExcluded(s?.url)) b(packageFindings, 'F3', `claim ${c.id} cites an excluded source: ${s.url}`);
   }
 
   const lintCache = {};
@@ -212,21 +265,12 @@ export function checkPackage(pkg, config = {}, options = {}) {
   for (const [index, post] of posts.entries()) {
     const f = { blockers: [], warnings: [] };
     postFindings.set(index, f);
-    if (!isObject(post)) {
-      b(f, 'C1', 'post is not an object');
-      continue;
-    }
+    if (!isObject(post)) continue; // C1 on the package
 
-    // C1: post shape
-    for (const k of ['id', 'pillar', 'language']) if (typeof post[k] !== 'string' || !post[k]) b(f, 'C1', `missing ${k}`);
-    if (post.language && !['cs', 'en'].includes(post.language)) b(f, 'C1', `language must be cs or en, found ${post.language}`);
-    if (post.language && config.languages && !config.languages[post.language]) b(f, 'C1', `language ${post.language} is not enabled in config.languages`);
-    if (!isDate(post.intendedDate)) b(f, 'C1', 'intendedDate must be YYYY-MM-DD');
-    if (post.intendedTime != null && !/^\d{2}:\d{2}$/.test(post.intendedTime)) b(f, 'C1', 'intendedTime must be HH:MM or null');
-    if (!Array.isArray(post.subjectRefs)) b(f, 'C1', 'subjectRefs must be an array');
-    if (!Array.isArray(post.claimIds)) b(f, 'C1', 'claimIds must be an array');
-    const networks = isObject(post.copy?.networks) ? post.copy.networks : null;
-    if (!networks || Object.keys(networks).length === 0) b(f, 'C1', 'copy.networks needs at least one network');
+    for (const [message, extra] of shapeOfPost.get(index) || []) b(f, 'C1', message, extra);
+    if (typeof post.language === 'string' && config.languages && !config.languages[post.language]) b(f, 'C1', `language ${post.language} is not enabled in config.languages`);
+    const networks = isObject(post.copy?.networks) ? post.copy.networks : {};
+    if (Object.keys(networks).length === 0) b(f, 'C1', 'copy.networks needs at least one network');
 
     // D1: duplicate IDs
     if (post.id) {
@@ -236,7 +280,7 @@ export function checkPackage(pkg, config = {}, options = {}) {
     }
 
     // S1, S2: subjects and dates
-    for (const ref of post.subjectRefs || []) {
+    for (const ref of asArray(post.subjectRefs)) {
       const item = itemsByRef.get(ref);
       if (!item) {
         b(f, 'S1', `subjectRef ${ref} is not in sources.items`);
@@ -255,7 +299,7 @@ export function checkPackage(pkg, config = {}, options = {}) {
     }
 
     // F1, F3, W3, W4: claims
-    for (const id of post.claimIds || []) {
+    for (const id of asArray(post.claimIds)) {
       const c = claimsById.get(id);
       if (!c) {
         b(f, 'F1', `claimId ${id} is not in research`);
@@ -264,11 +308,11 @@ export function checkPackage(pkg, config = {}, options = {}) {
       if (c.lang && post.language && c.lang !== post.language) w(f, 'W8', `claim ${id} is in ${c.lang}, the post is in ${post.language}: write the claim in the post's language`);
       if (c.status === 'single-source') w(f, 'W3', `claim ${id} rests on a single source`);
       if (c.status === 'conflicting') w(f, 'W4', `claim ${id} is conflicting: it must be left out or told as told (F2)`);
-      for (const s of c.sources || []) if (s?.url && isExcluded(s.url)) b(f, 'F3', `claim ${id} cites an excluded source: ${s.url}`);
+      for (const s of asArray(c.sources)) if (isExcluded(s?.url)) b(f, 'F3', `claim ${id} cites an excluded source: ${s.url}`);
     }
 
     // Media: F6, M2
-    for (const [mi, m] of (Array.isArray(post.media) ? post.media : []).entries()) {
+    for (const [mi, m] of asArray(post.media).entries()) {
       const label = m?.path || `media #${mi}`;
       if (!m?.altText || !String(m.altText).trim()) b(f, 'M2', `${label} has no alt text`);
       const r = m?.rights;
@@ -278,12 +322,10 @@ export function checkPackage(pkg, config = {}, options = {}) {
 
     // Per network
     const texts = [];
-    for (const [network, variant] of Object.entries(networks || {})) {
+    for (const [network, variant] of Object.entries(networks)) {
       const text = variant?.text;
-      if (typeof text !== 'string' || !text.trim()) {
-        b(f, 'C1', 'text is empty', { network });
-        continue;
-      }
+      if (typeof text !== 'string' || !text.trim()) continue; // C1
+      const link = typeof variant.link === 'string' ? variant.link : '';
       texts.push([network, text]);
       const netConfig = config.networks?.[network] || {};
       if (config.networks && !config.networks[network]) w(f, 'W5', `network ${network} is not in config.networks`, { network });
@@ -306,10 +348,10 @@ export function checkPackage(pkg, config = {}, options = {}) {
       }
 
       // L1, M1: links
-      const urls = [...(text.match(URL_RE) || []), ...(variant.link ? [variant.link] : [])];
+      const urls = [...(text.match(URL_RE) || []), ...(link ? [link] : [])];
       if (prefixes.length) for (const u of new Set(urls)) if (!prefixes.some((p) => u.startsWith(p))) b(f, 'L1', `link not allowed: ${u}`, { network });
       if (netConfig.requireLink && urls.length === 0) b(f, 'M1', 'this network requires a link', { network });
-      if (variant.link && !LINK_CARD_OR_NONE.has(network) && !text.includes(variant.link)) w(f, 'W5', 'link is set but does not appear in the text', { network });
+      if (link && !LINK_CARD_OR_NONE.has(network) && !text.includes(link)) w(f, 'W5', 'link is set but does not appear in the text', { network });
 
       // S3: weekday names
       if (periodOk) for (const msg of weekdayMismatches(text, post.language, period)) b(f, 'S3', msg, { network });
@@ -328,7 +370,9 @@ export function checkPackage(pkg, config = {}, options = {}) {
         if (rule.when && Object.entries(rule.when).some(([k, v]) => langConfig[k] !== v)) continue;
         const matches = [...plain.matchAll(rule.re)].map((m) => m[0]);
         if (matches.length > (rule.max ?? 0)) {
-          const sample = [...new Set(matches)].slice(0, 3).map((s) => `"${s.trim()}"`).join(', ');
+          // Every match is named and repeats are counted: an acknowledgement covers exactly this message.
+          const distinct = [...new Set(matches.map((s) => s.trim()))];
+          const sample = distinct.map((s) => `"${s}"`).join(', ') + (matches.length > distinct.length ? `; ${matches.length} matches` : '');
           w(f, 'W1', `${rule.message} (${sample})`, { network, rule: rule.id, lang: post.language });
         }
       }
@@ -377,31 +421,83 @@ export function checkPackage(pkg, config = {}, options = {}) {
   return { packageFindings, postFindings };
 }
 
+// A list that is not an array is kept as one entry: C1 reports it, and nothing a person wrote is lost.
+const asList = (v) => (Array.isArray(v) ? v : v == null ? [] : [v]);
+
+// Only the toolkit's own findings are replaced. Project and manual findings stay, and so does one without a
+// source: the toolkit always sets its own, so somebody else wrote it.
 function merge(existing, fresh, ranAt) {
-  const keep = (list) => (Array.isArray(list) ? list.filter((x) => x?.source && x.source !== 'toolkit') : []);
+  const keep = (list) => asList(list).filter((x) => x?.source !== 'toolkit');
   return {
     ...(isObject(existing) ? existing : {}),
     ranAt,
     blockers: [...keep(existing?.blockers), ...fresh.blockers],
     warnings: [...keep(existing?.warnings), ...fresh.warnings],
-    acknowledged: Array.isArray(existing?.acknowledged) ? existing.acknowledged : [],
+    acknowledged: asList(existing?.acknowledged),
   };
 }
 
-function formatFinding(x, acknowledged) {
+// An acknowledgement covers one finding: same check, network, rule and message. Older ones that name only the
+// check ID stay in the package as history and cover nothing.
+export function isAcknowledged(finding, acknowledged) {
+  return asList(acknowledged).some((a) => a?.id === finding.id && typeof a.message === 'string' && a.message === finding.message
+    && (a.network ?? null) === (finding.network ?? null) && (a.rule ?? null) === (finding.rule ?? null));
+}
+
+function formatFinding(x) {
+  if (!isObject(x)) return `(unreadable finding): ${JSON.stringify(x)}`;
   const where = [x.network, x.rule].filter(Boolean).join(', ');
-  const ack = acknowledged?.some((a) => a.id === x.id) ? ' (acknowledged)' : '';
-  return `  ${x.id}${where ? ` [${where}]` : ''}: ${x.message}${x.source && x.source !== 'toolkit' ? ` (${x.source})` : ''}${ack}`;
+  return `${x.id}${where ? ` [${where}]` : ''}: ${x.message}${x.source === 'toolkit' ? '' : ` (${x.source || 'no source, treated as manual'})`}`;
+}
+
+function formatWarning(x, acknowledged) {
+  if (isAcknowledged(x ?? {}, acknowledged)) return `${formatFinding(x)} (acknowledged)`;
+  const earlier = asList(acknowledged).findLast((a) => a?.id && a.id === x?.id);
+  return `${formatFinding(x)}${earlier ? ` (open; an earlier ${x.id} was kept because: ${earlier.reason})` : ''}`;
+}
+
+// A wrong type in the config would switch a check off without a word, so it is a read error.
+function configErrors(config) {
+  if (!isObject(config)) return ['the config must be an object'];
+  const errors = [];
+  const test = (path, value, ok, what) => { if (value != null && !ok(value)) errors.push(`${path} must be ${what}`); };
+  const strings = (v) => Array.isArray(v) && v.every((x) => typeof x === 'string');
+  const number = (v) => typeof v === 'number' && Number.isFinite(v);
+  for (const key of ['languages', 'networks', 'hashtags', 'links', 'sources', 'freshness', 'repetition', 'lint']) test(key, config[key], isObject, 'an object');
+  test('hashtags.allowed', config.hashtags?.allowed, strings, 'a list of strings');
+  test('links.allowedPrefixes', config.links?.allowedPrefixes, strings, 'a list of strings');
+  test('sources.excludedDomains', config.sources?.excludedDomains, strings, 'a list of strings');
+  test('lint.disable', config.lint?.disable, strings, 'a list of strings');
+  test('lint.avoid', config.lint?.avoid, isObject, 'an object');
+  for (const lang of ['cs', 'en']) test(`lint.avoid.${lang}`, config.lint?.avoid?.[lang], strings, 'a list of strings');
+  test('freshness.maxAgeHours', config.freshness?.maxAgeHours, number, 'a number');
+  test('repetition.maxPostsPerSubject', config.repetition?.maxPostsPerSubject, number, 'a number');
+  for (const [name, n] of Object.entries(isObject(config.networks) ? config.networks : {})) {
+    test(`networks.${name}`, n, isObject, 'an object');
+    test(`networks.${name}.maxLength`, n?.maxLength, number, 'a number');
+    test(`networks.${name}.hashtags`, n?.hashtags, (h) => number(h?.min) && number(h?.max), 'an object with min and max');
+  }
+  return errors;
+}
+
+function fail(message) {
+  console.error(message);
+  process.exit(2);
 }
 
 function main() {
   const args = parseArgs(process.argv.slice(2));
   const pkgPath = resolve(args.package);
   const pkg = readJson(pkgPath, 'package');
+  if (!isObject(pkg)) fail(`Not a package: ${args.package} holds ${typeName(pkg)}, expected an object`);
   const config = args.config ? readJson(resolve(args.config), 'config') : {};
+  const badConfig = configErrors(config);
+  if (badConfig.length) fail(`Cannot use config ${args.config}: ${badConfig.join('; ')}`);
+  const posts = asArray(pkg.posts);
 
   if (args.hash) {
-    console.log(JSON.stringify(Object.fromEntries((pkg.posts || []).map((p) => [p.id, contentHash(p)])), null, 2));
+    if (!Array.isArray(pkg.posts) || !posts.every((p) => typeof p?.id === 'string' && isObject(p.copy?.networks))) fail('Cannot hash: every post needs an id and copy.networks; run the checks first');
+    console.log(JSON.stringify(Object.fromEntries(posts.map((p) => [p.id, contentHash(p)])), null, 2));
     return;
   }
 
@@ -409,30 +505,46 @@ function main() {
   const { packageFindings, postFindings } = checkPackage(pkg, config, { now: args.now, history });
   const ranAt = new Date(args.now ? Date.parse(args.now) : Date.now()).toISOString();
 
-  pkg.checks = merge(pkg.checks, packageFindings, ranAt);
-  (pkg.posts || []).forEach((post, index) => {
+  // Findings are counted from here, not from the package, so none is lost where it cannot be stored:
+  // a `checks` that is not an object is reported and left as it is.
+  const sections = [];
+  const record = (name, owner, fresh) => {
+    const checks = merge(owner.checks, fresh, ranAt);
+    if (owner.checks == null || isObject(owner.checks)) owner.checks = checks;
+    sections.push([name, checks]);
+  };
+  record('package', pkg, packageFindings);
+  const names = new Set();
+  posts.forEach((post, index) => {
     if (!isObject(post)) return;
-    post.checks = merge(post.checks, postFindings.get(index) || { blockers: [], warnings: [] }, ranAt);
+    const name = typeof post.id === 'string' && post.id && !names.has(post.id) ? post.id : `${post.id ?? ''}#${index}`;
+    names.add(name);
+    record(name, post, postFindings.get(index));
   });
 
-  const blockerCount = pkg.checks.blockers.length + (pkg.posts || []).reduce((n, p) => n + (p?.checks?.blockers?.length || 0), 0);
-  const warningCount = pkg.checks.warnings.length + (pkg.posts || []).reduce((n, p) => n + (p?.checks?.warnings?.length || 0), 0);
-
+  const [blockerCount, warningCount] = ['blockers', 'warnings'].map((kind) => sections.reduce((n, [, checks]) => n + checks[kind].length, 0));
   if (args.write) writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`);
 
   if (args.json) {
-    console.log(JSON.stringify({ blockers: blockerCount, warnings: warningCount, package: pkg.checks, posts: Object.fromEntries((pkg.posts || []).map((p) => [p?.id, p?.checks])) }, null, 2));
+    const [[, packageChecks], ...postSections] = sections;
+    console.log(JSON.stringify({ blockers: blockerCount, warnings: warningCount, package: packageChecks, posts: Object.fromEntries(postSections) }, null, 2));
   } else {
-    const sections = [['package', pkg.checks], ...(pkg.posts || []).map((p, i) => [p?.id ?? `#${i}`, p?.checks])];
     for (const [name, checks] of sections) {
-      if (!checks || (checks.blockers.length === 0 && checks.warnings.length === 0)) continue;
+      if (checks.blockers.length === 0 && checks.warnings.length === 0) continue;
       console.log(name);
-      for (const x of checks.blockers) console.log(`  BLOCKER${formatFinding(x, checks.acknowledged).slice(1)}`);
-      for (const x of checks.warnings) console.log(`  warning${formatFinding(x, checks.acknowledged).slice(1)}`);
+      for (const x of checks.blockers) console.log(`  BLOCKER ${formatFinding(x)}`);
+      for (const x of checks.warnings) console.log(`  warning ${formatWarning(x, checks.acknowledged)}`);
     }
     console.log(`${blockerCount} blocker(s), ${warningCount} warning(s)${args.write ? `; written to ${args.package}` : ''}`);
   }
-  process.exit(blockerCount > 0 ? 1 : 0);
+  process.exitCode = blockerCount > 0 ? 1 : 0;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
+// Real paths on both sides: through a symlink the plain comparison fails, and the script would do nothing and exit 0.
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
+  try {
+    main();
+  } catch (error) {
+    fail(`Could not finish the checks: ${error.stack || error.message}`);
+  }
+}

@@ -45,6 +45,7 @@ Markdown Skills and references in the layout of ai-audit-toolkit; templates copi
 - The TryPost tool names and behaviour come from Kultomat's configuration and TryPost's source as read on 2026-11-12; the toolkit has not yet run against a live instance.
 - The abstraction is drawn from one project (Kultomat). The source adapter interface and the profiles are untested on a second project. The editorial guidance comes from three reviewed weeks of the same project (2026-W50 to W52), so it is guidance and has no automated checks.
 - Weekday checks recognise only Czech and English dates written with a weekday and day/month; other formats pass unchecked.
+- The checker cannot tell whether a manual check was really repeated. Keeping, removing and recording manual findings is an instruction to the agent ([decision 0003](decisions/0003-finding-lifecycle.md)).
 - Lint rules are heuristics: they produce false positives (warnings) and cannot judge whether Czech sounds natural; that stays a manual check (W8).
 - Graphics are left to each project's own renderer.
 
