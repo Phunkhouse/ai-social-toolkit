@@ -79,7 +79,7 @@ The script links each skill into `~/.claude/skills` and `~/.agents/skills`; `--d
 node scripts/check-package.mjs --config docs/social/config.json --history <package folder> --write <package.json>
 ```
 
-It runs the checks marked *auto* in [references/checks.md](references/checks.md), applies the language lint for each post's language and the project's settings (form of address, English variant, disabled rules, avoid list), and writes the findings into the package. Findings from the project's own checker (`source: "project"`) and manual findings are kept until their owner removes them. It exits 1 while a blocker is open and 2 when the input cannot be used. `--hash` prints the content hashes `social-draft` stores.
+It runs the checks marked *auto* in [references/checks.md](references/checks.md), applies the language lint for each post's language and the project's settings (form of address, English variant, disabled rules, avoid list), and writes the findings into the package. Findings from the project's own checker (`source: "project"`) and manual findings are kept until their owner removes them. It exits 1 while a blocker is open and 2 when the input cannot be used. `--hash` prints the content hashes `social-draft` stores, and `--drafts` what each network's draft needs, from the package alone.
 
 ## More
 

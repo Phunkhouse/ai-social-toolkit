@@ -28,7 +28,7 @@ Out of scope:
 2. **Cycle:** `social-cycle` collects project data through the project's source adapter, proposes posts, researches claims, writes copy per network and language, runs checks until no blocker is open, and creates TryPost drafts with notes. Unattended runs make the choices themselves and record each reason.
 3. **Review:** the owner reviews drafts in TryPost against the project's checklist, acknowledges or acts on warnings, and schedules or publishes.
 
-Failure handling: a stale or failing source adapter means no drafts for what depends on it; a post with an open blocker is never drafted; a draft the owner has edited or scheduled is never touched.
+Failure handling: a stale or failing source adapter means no drafts for what depends on it; a post with an open blocker is never drafted; a draft the owner has edited or scheduled is never touched; an interrupted run continues from the draft records in the package, and an unknown result goes to the owner.
 
 ## Data and trust boundaries
 
@@ -46,6 +46,7 @@ Markdown Skills and references in the layout of ai-audit-toolkit; templates copi
 - The abstraction is drawn from one project (Kultomat). The source adapter interface and the profiles are untested on a second project. The editorial guidance comes from three reviewed weeks of the same project (2026-W50 to W52), so it is guidance and has no automated checks.
 - Weekday checks recognise only Czech and English dates written with a weekday and day/month; other formats pass unchecked.
 - The checker cannot tell whether a manual check was really repeated. Keeping, removing and recording manual findings is an instruction to the agent ([decision 0003](decisions/0003-finding-lifecycle.md)).
+- The checker sees only the package. Searching TryPost before creating, and leaving edited drafts alone, are instructions to the agent ([what is guaranteed](../references/trypost.md#what-is-guaranteed-and-by-what)).
 - Lint rules are heuristics: they produce false positives (warnings) and cannot judge whether Czech sounds natural; that stays a manual check (W8).
 - Graphics are left to each project's own renderer.
 

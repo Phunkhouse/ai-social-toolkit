@@ -7,8 +7,8 @@ This repository is a toolkit, not an application: Skills, references, templates 
 ## Commands
 
 - `./scripts/validate.sh` — validates Skill frontmatter and references, local Markdown links, installer syntax, every JSON file, the lint rule patterns, and runs the checker self-test. Run it before finishing any change.
-- `node scripts/check-package.selftest.mjs` — the checker self-test alone.
-- `node scripts/check-package.mjs --config <config.json> [--history <dir>] [--write] [--json] [--hash] [--now <ISO>] <package.json>` — the generic package checker; exits 1 while a blocker is open, 2 on a read or usage error.
+- `node scripts/check-package.selftest.mjs` — the checker self-test alone; add a group name from the top of the file (for example `records`) to run one group.
+- `node scripts/check-package.mjs --config <config.json> [--history <dir>] [--write] [--json] [--hash] [--drafts] [--now <ISO>] <package.json>` — the generic package checker; exits 1 while a blocker is open, 2 on a read or usage error. `--hash` prints content hashes; `--drafts` prints what each network's TryPost draft needs, from the package alone, and exits 1 when one must be left alone.
 - `./scripts/build-site.sh [<out-dir>]` — builds the GitHub Pages site from `site/` plus the language lint rules into `_site/` (or `<out-dir>`) and checks its local links. Preview it with any static server, for example `python3 -m http.server -d _site 8000`. `.github/workflows/pages.yml` deploys it on pushes to `main` that touch the site or the lint rules.
 - `./scripts/install.sh [--dry-run] [--claude-only | --codex-only] [--uninstall]` — links the Skills into `~/.claude/skills` and `~/.agents/skills`. Do not run it without `--dry-run` unless the user asks.
 

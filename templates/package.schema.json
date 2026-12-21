@@ -85,7 +85,7 @@
       "type": "object",
       "required": ["path", "altText", "rights"],
       "properties": {
-        "path": { "type": "string" },
+        "path": { "type": "string", "description": "Absolute, or relative to the package file" },
         "sha256": { "type": ["string", "null"] },
         "altText": { "type": "string" },
         "rights": {
@@ -188,11 +188,33 @@
         "trypost": {
           "type": "object",
           "properties": {
-            "contentHash": { "type": ["string", "null"], "description": "sha256 of the network texts as sent; see scripts/check-package.mjs --hash" },
+            "contentHash": { "type": ["string", "null"], "description": "sha256 of the network texts and links, saved once every draft of the post is complete; see scripts/check-package.mjs --hash" },
             "postGroupId": { "type": ["string", "null"] },
             "posts": {
               "type": "array",
-              "items": { "type": "object", "properties": { "network": { "type": "string" }, "postId": { "type": "string" }, "accountId": { "type": "string" } } }
+              "description": "One record per network, saved before its draft is created. Without a postId the result of the create call is unknown (D2). See references/trypost.md",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "network": { "type": "string" },
+                  "postId": { "type": "string" },
+                  "accountId": { "type": "string" },
+                  "attemptedAt": { "type": "string", "format": "date-time", "description": "When the create call was about to be sent" },
+                  "draftHash": { "type": "string", "description": "From scripts/check-package.mjs --drafts; saved only once the draft is complete" },
+                  "sent": {
+                    "type": "object",
+                    "description": "What TryPost held after our last write; a difference is somebody else's edit",
+                    "properties": {
+                      "text": { "type": "string" },
+                      "scheduledAt": { "type": "string" },
+                      "media": {
+                        "type": "array",
+                        "items": { "type": "object", "properties": { "id": { "type": "string" }, "sha256": { "type": "string" }, "altText": { "type": "string" } } }
+                      }
+                    }
+                  }
+                }
+              }
             }
           }
         }
