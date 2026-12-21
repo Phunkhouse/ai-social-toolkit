@@ -1,20 +1,20 @@
 # Channels
 
-Each network gets its own version of a post, written for how people use it. The facts are shared; the shape, length and opening are not. Two variants that differ only in length raise W6.
+Each network gets its own version of a post, written for how people use it. The project data and the research are shared; the angle, shape and opening are not. Decide [each network's purpose](editorial.md#decide-each-networks-purpose-first) before writing. Two variants that differ only in length raise W6.
 
 ## How networks differ
 
-| Network | How people read | What works | Avoid |
-| --- | --- | --- | --- |
-| **Instagram** | Visual first; the caption is read by those the image stopped | The image carries the message; a strong first line (about 125 characters show before "more"), two or three sentences, "link in bio" | Repeating the image's text in full; long captions |
-| **Facebook** | Planners, often older; clicks links | Practical: every detail a person needs to act, one link at the end | Hashtag piles, cryptic hooks |
-| **Threads** | Conversational, opinionated | One angle, an opinion or a genuine question, the link last | Catalogue lists, announcements |
-| **Bluesky** | Conversational, often expert | Like Threads, a little drier; context people can reply to; the link card does the rest | Hashtags, marketing tone |
-| **X** | Fast, information first | Short and direct: what, when, where, link | Filler threads, jokes that need setup |
-| **LinkedIn** | Professional, reads on a phone between meetings | A concrete lesson, result or story in the first two lines; plain paragraphs | Broetry, "I'm humbled to announce", engagement bait |
-| **Mastodon** | Community norms, content warnings, plain text | Alt text always, CamelCase hashtags, no marketing tone | Cross-posted X formatting |
+| Network | How people read | What the reader should get | What works | Avoid |
+| --- | --- | --- | --- | --- |
+| **Instagram** | Visual first; the caption is read by those the image stopped | A mood and a strong first line that belong with the image | The image carries the message; a strong first line (about 125 characters show before "more"), two or three sentences, "link in bio" | Repeating the image's text in full; long captions |
+| **Facebook** | Planners, often older; clicks links | The story and enough context to choose or act | Practical: every detail a person needs to act, one link at the end | Hashtag piles, cryptic hooks |
+| **Threads** | Conversational, opinionated | Something to react to: an observation, a real dilemma, an opinion | One angle, an opinion or a genuine question, the link last | Catalogue lists, announcements |
+| **Bluesky** | Conversational, often expert | Something for the curious: background, an unexpected detail, a dry remark | Like Threads, a little drier; context people can reply to; the link card does the rest | Hashtags, marketing tone |
+| **X** | Fast, information first | Orientation in a few seconds | Short and direct: what, when, where, link | Filler threads, jokes that need setup |
+| **LinkedIn** | Professional, reads on a phone between meetings | Something learned that applies to their own work | A concrete lesson, result or story in the first two lines; plain paragraphs | Broetry, "I'm humbled to announce", engagement bait |
+| **Mastodon** | Community norms, content warnings, plain text | Plain, complete information from a person, not a campaign | Alt text always, CamelCase hashtags, no marketing tone | Cross-posted X formatting |
 
-Draft the most practical version first (usually Facebook or LinkedIn), then write the others for their network rather than cutting them from it.
+Write them in any order. Facebook or LinkedIn is usually the longest because it explains the most, not because the others are cut from it.
 
 ## Limits
 

@@ -2,7 +2,7 @@
 
 <One sentence on how <project> sounds, as a person: "<project> sounds like …">
 
-Language rules (Czech that sounds like a person, English that does not read as generated, typography, address, gender, questions) come from the toolkit's language packs and are not repeated here. This page adds what is specific to <project>.
+Language rules (Czech that sounds like a person, English that does not read as generated, typography, address, gender, questions) come from the toolkit's language packs and are not repeated here. This page adds what is specific to <project>. How to write a post worth reading (a purpose per network, how humour works, the self-review) is in the toolkit's editorial reference; reviewed copy is in [editorial examples](editorial-examples.md).
 
 ## The voice in traits
 

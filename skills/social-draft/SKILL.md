@@ -9,7 +9,7 @@ Hand the period's posts to the owner as TryPost drafts. Follow `../../references
 
 ## Method
 
-1. **Refuse to start** if any post to be drafted has an open blocker, or if its freshness is older than the project's window (rerun `social-check` first).
+1. **Refuse to start** if any post to be drafted has an open blocker, or if its freshness is older than the project's window (rerun `social-check` first). Do not draft a post while planned media is missing, unless the choice to go without it is recorded in `review.notes`. Run `social-check` again as well when the copy or media changed after the last check and media review, or when you cannot tell.
 2. **Read TryPost:** `get-workspace-tool`, `list-social-accounts-tool`, `list-labels-tool`. Match each network in the package to an account. A network with no account goes to the manual export (step 6).
 3. **Find existing drafts** for each post by its package ID (label and note) with `list-posts-tool`. If a draft exists with the same `trypost.contentHash`, skip it. If the owner has edited, approved or scheduled it, leave it untouched and report it.
 4. **Create or update drafts:** one per network per post, status `draft` only, dated with the suggested slot (date only places it on the calendar), with the project's label. Never send a queue slot, a schedule, a recurrence or any status other than `draft`. Store the returned IDs and the content hash in `posts[].trypost`.

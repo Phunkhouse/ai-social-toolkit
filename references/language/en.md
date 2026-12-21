@@ -11,6 +11,16 @@ A post can be grammatically correct and still read as a template, a translation 
 - **An English version is not a translation.** In a bilingual project each language is written natively from the same facts; order, opening and punchline may differ.
 - **Read it aloud.** If you wouldn't say it to a friend, rewrite it. If unsure, flag it for the owner.
 
+## Write with confidence
+
+Correct and careful is not enough: a text that explains everything in sentences of the same length reads like a listing. All of these are welcome where they sound natural, none is required.
+
+- **Short sentences and deliberate fragments.** *Version 3 is out. With search, finally.*
+- **A change of pace.** A longer sentence, then a short one. Three sentences built the same way in a row are a reason to rewrite.
+- **Understatement,** and a last sentence the reader did not expect.
+- **A thought left unfinished** when the reader can make the connection.
+- **Cutting.** If the text works without a sentence, the sentence goes.
+
 ## Variant and address
 
 - The project chooses **US or UK spelling** in `config.json` (`languages.en.variant`: `en-US` | `en-GB`) and sticks to it; the lint flags common words from the other variant.
@@ -43,7 +53,7 @@ Warnings, not bans; context decides. Projects add their own in `lint.avoid.en`.
 - **Explain jargon in passing**, not as a lesson; leave out what everyone knows.
 - **Facts stay exact while wording changes.** Rewriting never strengthens a claim: *may have inspired* does not become *inspired*.
 - **The reason beats the coincidence.** A neat link is a footnote; the hook is why the reader should care.
-- **Humour only when it lands by itself**; none on serious topics. A post without a joke is fine.
+- **Humour only when it lands by itself**; none on serious topics. A post without a joke is fine. How to find one in the material: [editorial.md](../editorial.md#humour-that-comes-from-the-material).
 
 ## Typography
 

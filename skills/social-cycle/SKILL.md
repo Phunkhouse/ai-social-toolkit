@@ -15,8 +15,8 @@ Run the whole cycle from `../../references/method.md` for one period. Everything
    1. `social-plan` (the owner's choice gate in interactive mode);
    2. `social-research` (conflicting claims to the owner, or left out);
    3. `social-write`;
-   4. `social-check` (fix blockers, loop until clean);
-   5. render media with the project's renderer if `docs/social/workflow.md` names one, then `social-check` again for M2, F6 and P1;
+   4. `social-check` (fix blockers, loop until clean; the review of media not yet rendered stays open);
+   5. render media with the project's renderer if `docs/social/workflow.md` names one, then `social-check` again with its media review (text against image, alt text, rights, P2). If that changes the copy or the media, repeat the check for those posts before going on;
    6. `social-draft`.
 4. **Stop early** rather than force: if the source adapter fails or returns stale data, draft nothing that depends on it and report it. A period with only some posts drafted is a valid result.
 5. **Report** in a few lines: what was drafted (post, network, suggested date), what was skipped and why, conflicting claims left out, warnings to look at first, and what the owner must do next (review, schedule). In unattended mode, also leave this summary as a note on the first draft of the period.

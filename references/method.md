@@ -7,7 +7,7 @@ The rules every social skill follows, whatever the project. A project's playbook
 1. **Drafts only.** Claude prepares; a person publishes. Claude never schedules, queues, approves or publishes a post, never sets a status other than `draft`, and never posts replies. A draft may carry a suggested date, which only places it on the calendar. See [trypost.md](trypost.md).
 2. **Facts keep their source.** Every statement a post makes comes from the project's own data (a *source adapter*, see below), a research claim with references, an owner note or an approved project text. Copy is written from claims, never from pages. See [claims-and-sources.md](claims-and-sources.md).
 3. **Blockers and warnings are different things.** A blocker (wrong, unlawful, irreversible, refused by a network) stops the post until the cause is fixed; there is no override. A warning (tone, repetition, variety, style) is shown to the owner with its reason, and the owner decides. See [checks.md](checks.md).
-4. **Each network and each language gets its own version.** The facts are shared; the shape, length, opening and language are not. A second language is written natively, never translated from the first. See [channels.md](channels.md) and [language/](language/).
+4. **Each network and each language gets its own version.** The project data and the research are shared; the angle, shape, opening and language are not. A second language is written natively, never translated from the first. See [channels.md](channels.md), [editorial.md](editorial.md) and [language/](language/).
 5. **Fewer, better posts.** A week with only the core posts is a normal week. An optional slot without real material stays empty; a weak post is skipped, not forced.
 
 ## The cycle
@@ -17,9 +17,9 @@ The rules every social skill follows, whatever the project. A project's playbook
 | 1. Collect | `social-plan` (runs the project's source adapter) | `sources` | — |
 | 2. Choose | `social-plan` | `posts[]` skeletons with `pillar`, `intendedDate`, `subjectRefs`, a reason | Keep, swap or drop (interactive), or reviewed later in the drafts (unattended) |
 | 3. Research | `social-research` | `research[]` claims | Conflicting claims go to the owner |
-| 4. Write | `social-write` | `posts[].copy` per network and language | — |
+| 4. Write | `social-write` | `posts[].copy` per network and language, after an editorial [self-review](editorial.md#self-review) | — |
 | 5. Check | `social-check` | `checks` on the package and each post | Warnings are listed for the owner |
-| 6. Render (optional) | the project's renderer | `posts[].media` with hashes and alt text | — |
+| 6. Render (optional) | the project's renderer, then `social-check` again with its media review | `posts[].media` with hashes and alt text, `checks` | — |
 | 7. Draft | `social-draft` | `posts[].trypost` | Owner reviews, edits, schedules, publishes |
 | 8. Recheck (optional) | the project's freshness hook | an alert only when something changed | Owner fixes or withdraws |
 
