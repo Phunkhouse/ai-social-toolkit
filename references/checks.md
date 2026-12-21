@@ -62,7 +62,7 @@ Findings about one post go on that post (`posts[].checks`); findings about the p
 
 A finding without a `source` is kept and treated as manual. A blocker from any source keeps the exit code at 1.
 
-C1 differs from the schema in three places: an optional field may be `null`, a missing `checks` is created rather than reported, and missing alt text or rights are reported once, as M2 and F6. Unusable input (not JSON, not an object, a config value of the wrong type) is exit 2, and the package is not rewritten.
+C1 differs from the schema in three places: an optional field may be `null`, a missing `checks` is created rather than reported, and missing alt text or rights are reported once, as M2 and F6. Unusable input (not JSON, not an object, a config value of the wrong type, or an unknown form of address or English variant) is exit 2, and the package is not rewritten.
 
 ## Acknowledgements
 
