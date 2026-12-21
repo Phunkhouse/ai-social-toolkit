@@ -63,3 +63,21 @@ Two language editions of Wikipedia count as one source.
 5. Facts stay exact while the wording changes: rewriting never strengthens a claim ("possibly" stays "possibly"; "adviser" does not become "scientist").
 
 A third-party text is never stored in the package: only claims, references and, rarely, a short attributed quotation.
+
+**A source someone else read.** When a page refuses automated reading and the owner or a reviewer opened it, the claim may cite it if its `note` says who read it. Claude never presents it as its own reading. A fact that appears only in a tool's summary of a page, and not in the page's own text, is not evidence.
+
+## Facts that slip in while rewriting
+
+Many unsupported statements do not come from research. They appear when a sentence is made smoother, shorter or funnier. After every rewrite, read the new sentences against the claims (F1). The usual slips, with invented examples:
+
+| Slip | The claim says | The rewrite said |
+| --- | --- | --- |
+| An invented reason | The bakery moved next to the school | *It moved to be closer to the children* |
+| The wrong person | One founder wrote the first version | *The founders wrote the first version* |
+| A changed order | Several names were tried before the current one | *It was called X, then Y*, as if nothing came between |
+| A detail made more specific | The workshop is held "in a foreign language" | *The workshop is in English* |
+| A stronger scope | One of three open workshops | *The only*, *the first*, *for the first time* |
+
+- **Suggested wording is checked too,** whoever suggests it.
+- **Keep three things apart:** a *confirmed fact* may be stated; a *reasonable interpretation* may be used when it follows directly from one; an *assumption* is verified or left out.
+- **The package is the record.** A claim shown to the owner in a review document must also be in `research[]` and in the post's `claimIds`.

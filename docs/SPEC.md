@@ -9,7 +9,7 @@ A reusable base for keeping a project's social media content up to date with Cla
 In the current version:
 
 - Skills for setup, planning, research, writing, checking and drafting, and one Skill that runs the whole cycle interactively or unattended.
-- Shared rules: the method, claims and sources, check IDs, channel behaviour and limits, images and rights, the TryPost contract.
+- Shared rules: the method, editorial craft, claims and sources, check IDs, channel behaviour and limits, images and rights, the TryPost contract.
 - Language packs for Czech and English, with a mechanical lint subset.
 - Profiles for five kinds of projects, playbook templates, the package schema and the TryPost permission snippet.
 - A dependency-free checker for the generic checks, with a self-test.
@@ -43,7 +43,7 @@ Markdown Skills and references in the layout of ai-audit-toolkit; templates copi
 ## Known limitations and risks
 
 - The TryPost tool names and behaviour come from Kultomat's configuration and TryPost's source as read on 2026-11-12; the toolkit has not yet run against a live instance.
-- The abstraction is drawn from one project (Kultomat). The source adapter interface and the profiles are untested on a second project.
+- The abstraction is drawn from one project (Kultomat). The source adapter interface and the profiles are untested on a second project. The editorial guidance comes from three reviewed weeks of the same project (2026-W50 to W52), so it is guidance and has no automated checks.
 - Weekday checks recognise only Czech and English dates written with a weekday and day/month; other formats pass unchecked.
 - Lint rules are heuristics: they produce false positives (warnings) and cannot judge whether Czech sounds natural; that stays a manual check (W8).
 - Graphics are left to each project's own renderer.

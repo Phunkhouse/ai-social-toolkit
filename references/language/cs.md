@@ -11,6 +11,19 @@ Příspěvek může být gramaticky správně a přesto znít jako překlad, ša
 - **Konverzačně, ne reklamně.** *Hned tenhle víkend je z čeho vybírat* místo *Nenech si ujít tento víkend plný zážitků*. Obyčejná slovesa, konkrétní podstatná jména.
 - **Nahlas.** Kdyby věta zněla divně řečená přes stůl v kavárně, přepiš ji. Když si nejsi jistý, označ ji pro vlastníka.
 
+## Psát s jistotou
+
+Správně a opatrně nestačí: text, který všechno vysvětlí stejně dlouhými větami, zní jako výpis. Tohle všechno je dovoleno a vítáno tam, kde to zní přirozeně; nic z toho není povinné.
+
+- **Krátké věty a záměrně neúplné věty.** *Nová verze je venku. Konečně i s hledáním.*
+- **Změna tempa.** Delší věta, pak krátká. Tři stejně postavené věty za sebou jsou důvod k přepsání.
+- **Zdrženlivost** a poslední věta, kterou čtenář nečekal.
+- **Obraty a reálie, které čtenář hned pozná** (*na Štěpána*, *po obědě*, *u tabule*), ne ozdobné idiomy.
+- **Nedořečená myšlenka**, když si ji čtenář spojí sám.
+- **Škrtání.** Funguje-li text bez věty, věta jde pryč.
+
+Zkratky dnů patří do seznamů a rozpisů. Ve větě den vypiš: *a ne 15:00* se čte jako zápor, *a v neděli v 15:00* ne.
+
 ## Oslovení
 
 - Projekt volí **tykání nebo vykání** v `config.json` (`languages.cs.address`: `ty` | `vy`) a drží ho ve všech příspěvcích. Lint hlídá tvary druhé strany (*máte*, *najdete* při tykání; *máš*, *najdeš* při vykání).
@@ -34,6 +47,7 @@ Příspěvek může být gramaticky správně a přesto znít jako překlad, ša
 
 - Humor jen tehdy, když sedne sám. Žádný vtip přilepený k faktu, žádná předem ohlášená sebeironie (*a slibujeme, že krátce*), žádné násilné idiomy (*vylézt z gauče*, *nabité k prasknutí*).
 - Příspěvek bez vtipu je v pořádku; vtip, který mine, ne.
+- Jak vtip v tématu najít a jak mu dát prostor: [editorial.md](../editorial.md#humour-that-comes-from-the-material).
 - U vážných témat (válka, smrt, nemoc, pronásledování) žádný humor.
 
 ## Obsah

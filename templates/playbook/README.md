@@ -10,6 +10,7 @@ Built on the AI social toolkit (commit `<toolkit commit>`), which supplies the m
 | --- | --- |
 | [Strategy](strategy.md) | Goals, audience, positioning, cadence, measurement, open decisions |
 | [Brand voice](brand-voice.md) | Tone, humour by topic, words to use and avoid, examples |
+| [Editorial examples](editorial-examples.md) | Reviewed copy by principle, with why it worked or failed; starts empty |
 | [Pillars](pillars.md) | The recurring post types, their inputs, structure, length and skip rules |
 | [Sources](sources.md) | The source adapter, freshness, allowed and excluded research sources, what never goes in |
 | [Workflow](workflow.md) | One period, step by step; the renderer; unattended runs |

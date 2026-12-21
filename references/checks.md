@@ -43,7 +43,7 @@ Shown to the owner with the reason; the owner keeps the post, changes it or drop
 | W6 | Two network variants of one post are nearly identical | auto |
 | W7 | A word from the project's "avoid" list appears (`lint.avoid.<lang>`) | auto |
 | W8 | A phrase reads translated, stiff or machine-written; the wrong form of address; a forced joke or idiom; a question added only for engagement | manual (Claude flags its own doubts) |
-| W9 | Humour on a topic the brand voice marks as "none" | manual |
+| W9 | Humour on a topic the brand voice marks as "none", or the same [joke mechanism](editorial.md#humour-that-comes-from-the-material) in two posts of the period | manual |
 | W10 | The same subject dominates the period: in more than two posts, or on consecutive days | auto |
 | W11 | A post's `freshness.validatedAt` (or the package's `sources.exportedAt`) is missing or older than the project's freshness window (`freshness.maxAgeHours`) | auto |
 | W12 | The copy changed since it was sent to TryPost (`trypost.contentHash` differs): `social-draft` will update the existing drafts | auto |

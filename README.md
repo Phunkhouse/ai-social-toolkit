@@ -23,6 +23,7 @@ skills/
   social-cycle/SKILL.md      the whole cycle, interactive or unattended (scheduled)
 references/
   method.md                  principles, the cycle, packages, source adapters
+  editorial.md               stories in the data, a purpose per network, humour, self-review, revisions
   claims-and-sources.md
   checks.md                  blocker and warning IDs
   channels.md                per-network behaviour, limits, hashtags, alt text

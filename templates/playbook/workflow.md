@@ -7,7 +7,7 @@ One period (usually a week), from project data to unpublished TryPost drafts. Th
 | <day before the period> | Claude (`social-plan`) | Collect data with the source adapter; propose posts | Package with `sources`, post skeletons |
 | Same day | Owner (interactive) or Claude (unattended) | Keep, swap or drop each post; optional notes | Choices |
 | Same day | Claude (`social-research`) | Research claims for the chosen posts | `research[]` |
-| Same day | Claude (`social-write`) | Copy per network and language | `posts[].copy` |
+| Same day | Claude (`social-write`) | Copy per network and language, then the editorial self-review | `posts[].copy` |
 | Same day | Claude (`social-check`) | Generic and project checks; fix blockers | `checks` |
 | Same day, optional | Claude: `<render command>` | Render graphics | `posts[].media` |
 | Same day | Claude (`social-draft`) | TryPost drafts, dated with suggested slots; manual export for unconnected networks | `posts[].trypost` |
