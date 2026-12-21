@@ -27,7 +27,7 @@ A post with a blocker does not reach TryPost. There is no override; the cause is
 | P1 | A text exceeds the network's limit (the account's `max_content_length` from TryPost wins over the default), or Instagram has more than 5 hashtags | auto |
 | P2 | A media item's format or size is not accepted by its network (TryPost's `list-content-types-tool`) | manual |
 | D1 | A post ID is used twice in the package or exists in an earlier package (`--history <dir>`) | auto |
-| D2 | A post has a `trypost.contentHash` but no `trypost.posts` IDs, so a new push would create second drafts instead of updating the first | auto |
+| D2 | The record of a post's TryPost drafts is not safe to write from: a `trypost.contentHash` without `trypost.posts`, a record without a `postId` or a network, two records for one network, or one `postId` recorded twice. See [recovery](trypost.md#recovery) | auto |
 
 ## Warnings
 
@@ -46,9 +46,9 @@ Shown to the owner with the reason; the owner keeps the post, changes it or drop
 | W9 | Humour on a topic the brand voice marks as "none", or the same [joke mechanism](editorial.md#humour-that-comes-from-the-material) in two posts of the period | manual |
 | W10 | The same subject dominates the period: in more than two posts, or on consecutive days | auto |
 | W11 | A post's `freshness.validatedAt` (or the package's `sources.exportedAt`) is missing or older than the project's freshness window (`freshness.maxAgeHours`) | auto |
-| W12 | The copy changed since it was sent to TryPost (`trypost.contentHash` differs): `social-draft` will update the existing drafts | auto |
+| W12 | A draft is behind the package: its copy, media, alt text or date changed, or it was never recorded as complete. `social-draft` will compare and update it | auto |
 
-`node scripts/check-package.mjs --hash <package.json>` prints each post's content hash, the value `social-draft` stores in `trypost.contentHash`.
+`node scripts/check-package.mjs --hash <package.json>` prints each post's content hash (text and links), the value `social-draft` stores in `trypost.contentHash`. `--drafts` prints what each network's draft needs and its `draftHash`, which also covers media, alt text and the intended date; it exits 1 when a network must be left alone ([draft flow](trypost.md#draft-flow)).
 
 ## Where results go
 

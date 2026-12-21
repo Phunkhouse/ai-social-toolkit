@@ -1,6 +1,6 @@
 # Review checklist
 
-The toolkit's generic checks (C1, S1–S3, F1–F7, M1–M2, L1, P1–P2, D1–D2 and W1–W11) always apply. This page adds the project's own and the owner's sign-off.
+The toolkit's generic checks (C1, S1–S3, F1–F7, M1–M2, L1, P1–P2, D1–D2 and W1–W12) always apply. This page adds the project's own and the owner's sign-off.
 
 ## Project blockers
 

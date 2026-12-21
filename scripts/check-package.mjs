@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Generic checks for a social-package/1 file. See references/checks.md.
 // Usage: node scripts/check-package.mjs [--config docs/social/config.json] [--history <dir>]
-//        [--write] [--json] [--hash] [--now <ISO date-time>] <package.json>
-// Exit codes: 0 no open blockers, 1 open blockers, 2 usage or read error.
+//        [--write] [--json] [--hash] [--drafts] [--now <ISO date-time>] <package.json>
+// Exit codes: 0 no open blockers, 1 open blockers (with --drafts: a network to stop at), 2 usage or read error.
 
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, readdirSync, existsSync, realpathSync } from 'node:fs';
@@ -24,17 +24,18 @@ const EMOJI_RE = /\p{Extended_Pictographic}/gu;
 
 function usage(message) {
   if (message) console.error(message);
-  console.error('Usage: check-package.mjs [--config <config.json>] [--history <dir>] [--write] [--json] [--hash] [--now <ISO>] <package.json>');
+  console.error('Usage: check-package.mjs [--config <config.json>] [--history <dir>] [--write] [--json] [--hash] [--drafts] [--now <ISO>] <package.json>');
   process.exit(2);
 }
 
 function parseArgs(argv) {
-  const args = { write: false, json: false, hash: false };
+  const args = { write: false, json: false, hash: false, drafts: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--write') args.write = true;
     else if (a === '--json') args.json = true;
     else if (a === '--hash') args.hash = true;
+    else if (a === '--drafts') args.drafts = true;
     else if (a === '--config' || a === '--history' || a === '--now') {
       if (!argv[i + 1]) usage(`${a} needs a value`);
       args[a.slice(2)] = argv[++i];
@@ -113,6 +114,87 @@ export function contentHash(post) {
   const networks = isObject(post?.copy?.networks) ? post.copy.networks : {};
   const payload = Object.keys(networks).sort().map((n) => [n, networks[n]?.text ?? '', networks[n]?.link ?? null]);
   return `sha256:${createHash('sha256').update(JSON.stringify(payload)).digest('hex')}`;
+}
+
+const isText = (v) => typeof v === 'string' && v.trim() !== '';
+const sha256 = (data) => createHash('sha256').update(data).digest('hex');
+const bareHash = (v) => (isText(v) ? v.trim().toLowerCase().replace(/^sha256:/, '') : null);
+
+// The hash of each media file: the file itself when hashFile can read it, else the recorded sha256.
+function mediaHashes(post, hashFile) {
+  const hashes = [];
+  for (const m of asArray(post.media)) {
+    const recorded = bareHash(m?.sha256);
+    const actual = isText(m?.path) ? hashFile(m.path) : null;
+    if (recorded && actual && recorded !== actual) return { problem: `${m.path} is not the file its sha256 records: repeat the media review and record the new hash` };
+    if (!recorded && !actual) return { problem: `${m?.path || 'a media item'} cannot be read and has no sha256` };
+    hashes.push(actual || recorded);
+  }
+  return { hashes };
+}
+
+// Everything one network's draft is made of. contentHash covers only text and links, and keeps that meaning.
+function draftHash(pkg, post, network, hashes) {
+  const { text, link } = post.copy.networks[network];
+  const media = asArray(post.media).map((m, i) => [hashes[i], m?.altText ?? '']);
+  const payload = ['draft/1', network, text ?? '', link ?? null, post.intendedDate ?? null, post.intendedTime ?? null, pkg.period?.timeZone ?? null, media];
+  return `sha256:${sha256(JSON.stringify(payload))}`;
+}
+
+// D2: records that would let a new push create a second draft, or change the wrong one.
+function draftRecordErrors(post, idOwners) {
+  const errors = [];
+  const add = (message, network) => errors.push({ message, network: isText(network) ? network : undefined });
+  const entries = asArray(post.trypost?.posts);
+  if (post.trypost?.contentHash && entries.length === 0) add('trypost.contentHash is set but trypost.posts is empty: a new push would create duplicate drafts');
+  const networks = new Set();
+  entries.forEach((entry, i) => {
+    if (!isObject(entry)) return add(`trypost.posts[${i}] is not a draft record`);
+    if (!isText(entry.network)) add(`trypost.posts[${i}] names no network`);
+    else if (networks.has(entry.network)) add('more than one draft is recorded for this network', entry.network);
+    else networks.add(entry.network);
+    if (!isText(entry.postId)) return add('a draft was started but its ID is not known: find it in TryPost before anything is created', entry.network);
+    if ((idOwners.get(entry.postId) || 0) > 1) add(`draft ${entry.postId} is recorded more than once`, entry.network);
+  });
+  return errors;
+}
+
+function countDraftIds(posts) {
+  const owners = new Map();
+  for (const p of posts) for (const e of asArray(p?.trypost?.posts)) if (isText(e?.postId)) owners.set(e.postId, (owners.get(e.postId) || 0) + 1);
+  return owners;
+}
+
+// What the package alone says about each network's draft. It never looks at TryPost: whether a draft still
+// exists, is still a draft and is unedited must be read there before every write (references/trypost.md).
+export function draftPlan(pkg, post, config = {}, hashFile = () => null, idOwners = countDraftIds(asArray(pkg.posts))) {
+  const plan = {};
+  const networks = isObject(post.copy?.networks) ? post.copy.networks : {};
+  const entries = asArray(post.trypost?.posts).filter(isObject);
+  const errors = draftRecordErrors(post, idOwners);
+  const { hashes, problem } = mediaHashes(post, hashFile);
+  const dropped = post.review?.status === 'dropped';
+  for (const network of new Set([...Object.keys(networks), ...entries.map((e) => e.network).filter(isText)])) {
+    const entry = entries.find((e) => e.network === network);
+    const set = (action, reason, extra = {}) => { plan[network] = { action, reason, ...(isText(entry?.postId) ? { postId: entry.postId } : {}), ...extra }; };
+    // An error that names no network could belong to any of them.
+    const error = errors.find((e) => e.network === network || !e.network);
+    const account = config.networks?.[network]?.accountId;
+    if (error) set('stop', error.message);
+    else if (dropped || !networks[network]) {
+      if (entry) set('leave', `${dropped ? 'the post was dropped' : 'the network is no longer in the copy'}, but its draft exists: tell the owner`);
+    } else if (entry && account && entry.accountId && String(account) !== String(entry.accountId)) {
+      set('stop', `the draft belongs to account ${entry.accountId}, the config names ${account}`);
+    } else if (problem) set('stop', problem);
+    else {
+      const hash = draftHash(pkg, post, network, hashes);
+      if (!entry) set('create', 'no draft is recorded', { draftHash: hash });
+      else if (!isText(entry.draftHash)) set('finish', 'the draft is not recorded as complete', { draftHash: hash });
+      else if (entry.draftHash !== hash) set('update', 'the copy, media, alt text or date changed since the draft was completed', { draftHash: hash });
+      else set('unchanged', 'the package has not changed since the draft was completed', { draftHash: hash });
+    }
+  }
+  return plan;
 }
 
 function textLength(text, network) {
@@ -261,6 +343,7 @@ export function checkPackage(pkg, config = {}, options = {}) {
   const maxAgeHours = config.freshness?.maxAgeHours ?? 24;
   const seenIds = new Map();
   const subjectDates = new Map();
+  const idOwners = countDraftIds(posts);
 
   for (const [index, post] of posts.entries()) {
     const f = { blockers: [], warnings: [] };
@@ -400,11 +483,17 @@ export function checkPackage(pkg, config = {}, options = {}) {
     }
 
     // D2: TryPost state
-    const tp = post.trypost;
-    if (tp?.contentHash && (!Array.isArray(tp.posts) || tp.posts.length === 0)) {
-      b(f, 'D2', 'trypost.contentHash is set but trypost.posts is empty: a new push would create duplicate drafts');
-    } else if (tp?.contentHash && tp.contentHash !== contentHash(post)) {
-      w(f, 'W12', 'copy changed since it was sent: social-draft will update the existing drafts');
+    const recordErrors = draftRecordErrors(post, idOwners);
+    for (const { message, network } of recordErrors) b(f, 'D2', message, network ? { network } : {});
+
+    // W12: a draft that is behind the package. The hash in the message ends an acknowledgement at the next change.
+    if (recordErrors.length === 0 && asArray(post.trypost?.posts).length > 0) {
+      const behind = Object.entries(draftPlan(pkg, post, config, options.hashFile, idOwners)).filter(([, d]) => d.postId && d.action !== 'unchanged');
+      for (const [network, d] of behind) w(f, 'W12', `${d.reason}${d.draftHash ? ` (now ${d.draftHash.slice(7, 15)})` : ''}`, { network });
+      const current = contentHash(post);
+      if (behind.length === 0 && post.trypost.contentHash && post.trypost.contentHash !== current) {
+        w(f, 'W12', `the copy differs from trypost.contentHash (now ${current.slice(7, 15)})`);
+      }
     }
   }
 
@@ -495,14 +584,32 @@ function main() {
   if (badConfig.length) fail(`Cannot use config ${args.config}: ${badConfig.join('; ')}`);
   const posts = asArray(pkg.posts);
 
+  // Media paths are relative to the package file.
+  const hashFile = (path) => {
+    try {
+      return sha256(readFileSync(resolve(dirname(pkgPath), path)));
+    } catch {
+      return null;
+    }
+  };
+
+  if (args.hash || args.drafts) {
+    const ids = new Set(posts.map((p) => p?.id));
+    if (!Array.isArray(pkg.posts) || ids.size !== posts.length || !posts.every((p) => typeof p?.id === 'string' && isObject(p.copy?.networks))) fail('Cannot continue: every post needs its own id and copy.networks; run the checks first');
+  }
+  if (args.drafts) {
+    const plans = Object.fromEntries(posts.map((p) => [p.id, draftPlan(pkg, p, config, hashFile)]));
+    console.log(JSON.stringify(plans, null, 2));
+    process.exitCode = Object.values(plans).some((plan) => Object.values(plan).some((d) => d.action === 'stop')) ? 1 : 0;
+    return;
+  }
   if (args.hash) {
-    if (!Array.isArray(pkg.posts) || !posts.every((p) => typeof p?.id === 'string' && isObject(p.copy?.networks))) fail('Cannot hash: every post needs an id and copy.networks; run the checks first');
     console.log(JSON.stringify(Object.fromEntries(posts.map((p) => [p.id, contentHash(p)])), null, 2));
     return;
   }
 
   const history = historyPostIds(args.history && resolve(args.history), pkg.packageId);
-  const { packageFindings, postFindings } = checkPackage(pkg, config, { now: args.now, history });
+  const { packageFindings, postFindings } = checkPackage(pkg, config, { now: args.now, history, hashFile });
   const ranAt = new Date(args.now ? Date.parse(args.now) : Date.now()).toISOString();
 
   // Findings are counted from here, not from the package, so none is lost where it cannot be stored:

@@ -3,12 +3,18 @@
 // the language lint catches and spares the phrases it should, and the command itself keeps, replaces and
 // reports findings correctly across repeated runs.
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkPackage, contentHash, packageSchema, shapeErrors } from './check-package.mjs';
+import { checkPackage, contentHash, draftPlan, packageSchema, shapeErrors } from './check-package.mjs';
+
+// Starting the command is slow, so the independent groups that do it run side by side, each in its own process
+// and temporary folder. Without an argument this file starts them all; `node <this file> records` runs one.
+const GROUPS = ['findings', 'malformed 1', 'malformed 2', 'input', 'acknowledgements', 'drafts', 'records'];
+const group = process.argv[2];
+if (group && !GROUPS.includes(group)) throw new Error(`Unknown group ${group}; use one of: ${GROUPS.join(', ')}`);
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => JSON.parse(readFileSync(join(root, p), 'utf8'));
@@ -107,7 +113,7 @@ const example = (change = () => {}) => {
 const c1 = (list) => list.filter((x) => x?.id === 'C1').length;
 
 // 7. COR-001: findings from people and projects survive every run; the toolkit's own are replaced.
-{
+if (group === 'findings') {
   const others = [
     { id: 'F4', message: 'close paraphrase' },
     { id: 'F5', message: 'no attribution', source: 'manual' },
@@ -178,7 +184,8 @@ const malformed = {
   'post checks is text': (_, post) => { post.checks = 'ok'; },
   'package checks is a list': (pkg) => { pkg.checks = []; },
 };
-for (const [name, change] of Object.entries(malformed)) {
+for (const [i, [name, change]] of Object.entries(malformed).entries()) {
+  if (group !== `malformed ${1 + (i % 2)}`) continue;
   save(example(change));
   const json = cli(['--json', '--write']);
   assert.equal(json.status, 1, `${name}: ${json.stderr}`);
@@ -192,27 +199,29 @@ for (const [name, change] of Object.entries(malformed)) {
     assert.ok(c1([pkg.checks, ...(Array.isArray(pkg.posts) ? pkg.posts : []).map((p) => p?.checks)].flatMap((c) => c?.blockers ?? [])) > 0, `${name}: C1 saved`);
   }
 }
-// What cannot hold findings is reported and left alone, and a misplaced finding is kept.
-save(example(malformed['post checks is text']));
-cli();
-assert.equal(saved().posts[0].checks, 'ok');
-save(example((_, post) => { post.checks.blockers = { id: 'F4', message: 'close paraphrase' }; }));
-assert.match(cli().stdout, /BLOCKER C1: checks\.blockers must be array/);
-assert.equal(cli().status, 1);
-assert.deepEqual(saved().posts[0].checks.blockers, [{ id: 'F4', message: 'close paraphrase' }]);
-// Older packages stay valid: null in an optional field, and no `checks` yet.
-save(example((pkg, post) => { delete pkg.checks; delete post.checks; post.siblingOf = null; post.media[0].rights.holder = null; post.trypost = null; post.review.notes = null; }));
-assert.equal(cli().status, 0);
-assert.deepEqual(saved().posts[0].checks.blockers, []);
-// Two posts with one ID both show up in --json.
-save(example((pkg, post) => { pkg.posts[1].id = post.id; post.media[0].altText = ''; }));
-{
-  const out = JSON.parse(cli(['--json']).stdout);
-  assert.equal(Object.values(out.posts).flatMap((c) => c.blockers).length, out.blockers);
+if (group === 'findings') {
+  // What cannot hold findings is reported and left alone, and a misplaced finding is kept.
+  save(example(malformed['post checks is text']));
+  cli();
+  assert.equal(saved().posts[0].checks, 'ok');
+  save(example((_, post) => { post.checks.blockers = { id: 'F4', message: 'close paraphrase' }; }));
+  assert.match(cli().stdout, /BLOCKER C1: checks\.blockers must be array/);
+  assert.equal(cli().status, 1);
+  assert.deepEqual(saved().posts[0].checks.blockers, [{ id: 'F4', message: 'close paraphrase' }]);
+  // Older packages stay valid: null in an optional field, and no `checks` yet.
+  save(example((pkg, post) => { delete pkg.checks; delete post.checks; post.siblingOf = null; post.media[0].rights.holder = null; post.trypost = null; post.review.notes = null; }));
+  assert.equal(cli().status, 0);
+  assert.deepEqual(saved().posts[0].checks.blockers, []);
+  // Two posts with one ID both show up in --json.
+  save(example((pkg, post) => { pkg.posts[1].id = post.id; post.media[0].altText = ''; }));
+  {
+    const out = JSON.parse(cli(['--json']).stdout);
+    assert.equal(Object.values(out.posts).flatMap((c) => c.blockers).length, out.blockers);
+  }
 }
 
 // 9. Unusable input is exit 2 with a message, never a crash or a pass, and the package is not rewritten.
-{
+if (group === 'input') {
   for (const bad of ['null', '[]', '{']) {
     save(bad);
     const { status, stderr } = cli();
@@ -242,7 +251,7 @@ save(example((pkg, post) => { pkg.posts[1].id = post.id; post.media[0].altText =
 }
 
 // 10. COR-005: an acknowledgement covers the finding it names and nothing else, and is never removed.
-{
+if (group === 'acknowledgements') {
   const slash = (post, network, word) => { post.copy.networks[network].text += ` ${word} jsi tam?`; };
   const line = (stdout, network) => stdout.split('\n').find((l) => l.includes('warning W1') && l.includes(`[${network},`));
   save(example((_, post) => slash(post, 'bluesky', 'Byl/a')));
@@ -280,4 +289,261 @@ save(example((pkg, post) => { pkg.posts[1].id = post.id; post.media[0].altText =
   assert.doesNotMatch(stdout, /acknowledged|kept because/);
 }
 
-console.log('check-package selftest: ok');
+// 11. COR-003, COR-004: draft records, through the command and with real media files.
+const image = join(dir, 'media/2026-W48-saved-filters.png');
+mkdirSync(dirname(image));
+const drafts = () => {
+  const { status, stdout, stderr } = cli(['--drafts']);
+  assert.notEqual(status, 2, stderr);
+  const plan = JSON.parse(stdout)['2026-W48-whats-new-saved-filters-cs'];
+  return { status, plan, actions: Object.fromEntries(Object.entries(plan).map(([n, d]) => [n, d.action])) };
+};
+const both = (action) => ({ facebook: action, bluesky: action });
+const firstPost = (id) => saved().posts[0].checks[id === 'D2' ? 'blockers' : 'warnings'].filter((x) => x.id === id);
+if (group === 'drafts' || group === 'records') {
+  writeFileSync(image, 'first render');
+  const done = example();
+  save(done);
+  assert.deepEqual(drafts().actions, both('create'));
+  const { plan } = drafts();
+  const complete = (pkg, post) => {
+    post.trypost = { contentHash: contentHash(post), posts: ['facebook', 'bluesky'].map((network, i) => ({ network, postId: `d${i}`, accountId: 'a', draftHash: plan[network].draftHash })) };
+  };
+  complete(done, done.posts[0]);
+  const attempt = (change, before = () => {}) => {
+    writeFileSync(image, 'first render');
+    before();
+    const pkg = structuredClone(done);
+    change(pkg.posts[0], pkg);
+    save(pkg);
+    return drafts();
+  };
+
+  if (group === 'drafts') {
+    // Nothing changed: nothing to write, nothing to warn about.
+    assert.deepEqual(attempt(() => {}).actions, both('unchanged'));
+    assert.equal(cli().status, 0);
+    assert.deepEqual(firstPost('W12'), []);
+
+    // Each change that contentHash does not see is an update, with a W12 and the same hash as before.
+    const unseen = {
+      'alt text': [(post) => { post.media[0].altText = 'Jiný popis'; }],
+      date: [(post) => { post.intendedDate = '2026-11-26'; }],
+      time: [(post) => { post.intendedTime = '11:00'; }],
+      'time zone': [(post, pkg) => { pkg.period.timeZone = 'Europe/London'; }],
+      'image file': [() => {}, () => writeFileSync(image, 'second render')],
+      'image removed': [(post) => { post.media = []; }],
+    };
+    for (const [name, [change, before]] of Object.entries(unseen)) {
+      assert.deepEqual(attempt(change, before).actions, both('update'), name);
+      assert.equal(contentHash(saved().posts[0]), done.posts[0].trypost.contentHash, name);
+      assert.equal(cli().status, 0, name);
+      assert.equal(firstPost('W12').length, 2, name);
+    }
+    // A changed text concerns only its own network, and a later change reopens an acknowledged W12.
+    assert.deepEqual(attempt((post) => { post.copy.networks.bluesky.text += ' Hotovo.'; }).actions, { facebook: 'unchanged', bluesky: 'update' });
+    cli();
+    const [first] = firstPost('W12');
+    assert.equal(first.network, 'bluesky');
+    const next = saved();
+    next.posts[0].checks.acknowledged = [{ id: 'W12', network: 'bluesky', message: first.message, reason: 'later', by: 'owner', at: '2026-11-21' }];
+    next.posts[0].copy.networks.bluesky.text += ' Opravdu.';
+    save(next);
+    assert.match(cli().stdout, /W12 \[bluesky\].*open; an earlier W12/);
+
+    // Unfinished and older records are finished, not skipped or created again.
+    assert.deepEqual(attempt((post) => { delete post.trypost.posts[1].draftHash; }).actions, { facebook: 'unchanged', bluesky: 'finish' });
+    // One connected network and one manual export: valid, and the missing one is never an error.
+    assert.deepEqual(attempt((post) => { post.trypost.posts.pop(); }).actions, { facebook: 'unchanged', bluesky: 'create' });
+    assert.equal(cli().status, 0);
+    // A dropped post or a removed network keeps its draft and is reported.
+    assert.deepEqual(attempt((post) => { post.review.status = 'dropped'; }).actions, both('leave'));
+    assert.deepEqual(attempt((post) => { delete post.copy.networks.bluesky; }).actions, { facebook: 'unchanged', bluesky: 'leave' });
+  }
+
+  if (group === 'records') {
+    // D2: every record that could lead to a duplicate blocks, on repeated runs too.
+    const unsafe = {
+      'no records': (tp) => { tp.posts = []; },
+      'empty record': (tp) => { tp.posts = [{}]; },
+      'missing ID': (tp) => { delete tp.posts[1].postId; },
+      'blank ID': (tp) => { tp.posts[1].postId = ' '; },
+      'null ID': (tp) => { tp.posts[1].postId = null; },
+      'started before any hash': (tp) => { tp.contentHash = null; tp.posts = [{ network: 'facebook', accountId: 'a', attemptedAt: now }]; },
+      'no network': (tp) => { delete tp.posts[1].network; },
+      'one network twice': (tp) => { tp.posts[1].network = 'facebook'; },
+      'one ID twice': (tp) => { tp.posts[1].postId = 'd0'; },
+    };
+    for (const [name, change] of Object.entries(unsafe)) {
+      const pkg = structuredClone(done);
+      change(pkg.posts[0].trypost);
+      save(pkg);
+      for (const run of [1, 2]) {
+        const { status, stdout } = cli();
+        assert.equal(status, 1, `${name}, run ${run}`);
+        assert.match(stdout, /BLOCKER D2/, name);
+        assert.ok(firstPost('D2').length > 0, name);
+      }
+      if (name !== 'no records') assert.equal(drafts().status, 1, name);
+    }
+    // The same draft recorded by two posts.
+    attempt((post, pkg) => { pkg.posts[1].trypost.posts = [{ network: 'facebook', postId: 'd0' }]; });
+    assert.match(cli().stdout, /D2 \[facebook\]: draft d0 is recorded more than once/);
+
+    // Media that cannot be identified, or is not the reviewed file, stops the network.
+    assert.deepEqual(attempt((post) => { post.media[0].sha256 = '0'.repeat(64); }).actions, both('stop'));
+    assert.deepEqual(attempt((post) => { post.media[0].path = 'media/none.png'; }).actions, both('stop'));
+    assert.equal(attempt((post) => { Object.assign(post.media[0], { path: 'media/none.png', sha256: '0'.repeat(64) }); }).actions.facebook, 'update');
+    // Another account is never written to.
+    const cfg = structuredClone(config);
+    cfg.networks.facebook.accountId = 'b';
+    assert.equal(draftPlan(done, done.posts[0], cfg, () => '0').facebook.action, 'stop');
+  }
+}
+
+// 12. A model of the draft flow in references/trypost.md against a fake TryPost, interrupted before every step
+// and then retried. It shows that the records are enough to recover; it does not prove that an agent follows them.
+if (!group) {
+  class Interrupted extends Error {}
+  const flow = (disk, remote, stopAt, blind = false) => {
+    let step = 0;
+    const tick = () => { if (step++ === stopAt) throw new Interrupted(); };
+    const reports = [];
+    const file = () => disk.file;
+    const pkg = JSON.parse(disk.pkg);
+    const post = pkg.posts[0];
+    post.trypost ??= {};
+    post.trypost.posts ??= [];
+    const store = () => { tick(); disk.pkg = JSON.stringify(pkg); };
+    const date = () => `${post.intendedDate}T${post.intendedTime}`;
+    const text = (network) => post.copy.networks[network].text;
+    const find = (network, record) => remote.filter((d) => !blind && d.network === network && (d.note ? d.note === post.id : [text(network), record?.sent?.text].includes(d.text)));
+    const mine = (d) => d.media.map((m) => [m.sha256, m.altText]);
+    const wanted = () => (post.media || []).map((m) => [file(), m.altText]);
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+    for (const r of post.trypost.posts.filter((x) => !x.postId)) { // recovery: only the search
+      const found = find(r.network, r);
+      if (found.length === 1) { r.postId = found[0].id; store(); } else reports.push(`${r.network}: unknown draft`);
+    }
+    for (const [network, due] of Object.entries(draftPlan(pkg, post, {}, file))) {
+      if (due.action === 'stop' || due.action === 'leave') { reports.push(`${network}: ${due.action}`); continue; }
+      if (due.action === 'unchanged') continue;
+      let record = post.trypost.posts.find((x) => x.network === network);
+      if (due.action === 'create') {
+        const found = find(network);
+        if (found.length > 1) { reports.push(`${network}: several`); continue; }
+        record = { network, attemptedAt: now, sent: { text: text(network), scheduledAt: date(), media: [] } };
+        post.trypost.posts.push(record);
+        if (found.length) record.postId = found[0].id;
+        store();
+        if (!found.length) {
+          tick();
+          const id = `d${remote.length}`;
+          remote.push({ id, network, status: 'draft', text: text(network), scheduledAt: date(), media: [], note: null });
+          tick(); // created, but the response is lost
+          record.postId = id;
+          store();
+        }
+      }
+      const d = remote.find((x) => x.id === record.postId);
+      const sent = record.sent;
+      const ours = d?.status === 'draft' && sent && [sent.text, text(network)].includes(d.text) && [sent.scheduledAt, date()].includes(d.scheduledAt)
+        && (same(mine(d), sent.media.map((m) => [m.sha256, m.altText])) || same(mine(d), wanted()));
+      if (!ours) { reports.push(`${network}: not ours to change`); continue; }
+      if (!d.note) { tick(); d.note = post.id; }
+      tick();
+      Object.assign(d, { text: text(network), scheduledAt: date() });
+      if (!same(mine(d), wanted())) {
+        tick();
+        d.media = wanted().map(([sha256, altText]) => ({ id: `m${sha256}`, sha256, altText }));
+      }
+      sent.media = structuredClone(d.media);
+      store();
+      Object.assign(record, { sent: { text: d.text, scheduledAt: d.scheduledAt, media: structuredClone(d.media) }, draftHash: draftPlan(pkg, post, {}, file)[network].draftHash });
+      store();
+    }
+    if (reports.length === 0) { post.trypost.contentHash = contentHash(post); store(); }
+    return { reports, steps: step };
+  };
+  const start = () => ({ disk: { file: 'aa', pkg: JSON.stringify(example()) }, remote: [] });
+  const edit = (disk, change) => { const pkg = JSON.parse(disk.pkg); change(pkg.posts[0]); disk.pkg = JSON.stringify(pkg); };
+  const interrupted = (disk, remote, at) => { try { flow(disk, remote, at); } catch (error) { if (!(error instanceof Interrupted)) throw error; } };
+  const settled = (disk, remote, name) => {
+    assert.equal(new Set(remote.map((d) => d.network)).size, remote.length, `${name}: duplicate draft`);
+    const { reports } = flow(disk, remote);
+    const post = JSON.parse(disk.pkg).posts[0];
+    assert.equal(new Set(remote.map((d) => d.network)).size, remote.length, `${name}: duplicate draft after the retry`);
+    for (const d of remote) assert.ok(d.media.length <= 1, `${name}: image attached twice`);
+    if (reports.length === 0) {
+      assert.equal(remote.length, 2, name);
+      for (const d of remote) assert.deepEqual([d.text, d.media.map((m) => [m.sha256, m.altText])], [post.copy.networks[d.network].text, [[disk.file, post.media[0].altText]]], name);
+      const before = JSON.stringify(remote);
+      assert.deepEqual(flow(disk, remote).reports, [], name);
+      assert.equal(JSON.stringify(remote), before, `${name}: a run with nothing to do wrote something`);
+    }
+    return reports;
+  };
+
+  const { disk: clean, remote: finished } = start();
+  const { steps } = flow(clean, finished);
+  let recovered = 0;
+  for (let at = 0; at < steps; at++) {
+    const { disk, remote } = start();
+    interrupted(disk, remote, at);
+    // First a retry whose search cannot see the draft (it arrived late or lost its label): no second one.
+    const unseen = { disk: structuredClone(disk), remote: structuredClone(remote) };
+    flow(unseen.disk, unseen.remote, undefined, true);
+    assert.equal(new Set(unseen.remote.map((d) => d.network)).size, unseen.remote.length, `create, step ${at}: duplicate of a draft the search missed`);
+    if (settled(disk, remote, `create, step ${at}`).length === 0) recovered++;
+  }
+  assert.ok(recovered > steps / 2, `only ${recovered} of ${steps} interruptions recovered without the owner`);
+
+  // The same for an update of everything at once.
+  const change = (disk) => { disk.file = 'bb'; edit(disk, (post) => { post.intendedDate = '2026-11-26'; post.media[0].altText = 'Jiný popis'; for (const n of Object.values(post.copy.networks)) n.text += ' Hotovo.'; }); };
+  const probe = { disk: structuredClone(clean), remote: structuredClone(finished) };
+  change(probe.disk);
+  const { steps: updateSteps } = flow(probe.disk, probe.remote);
+  for (let at = 0; at < updateSteps; at++) {
+    const disk = structuredClone(clean);
+    const remote = structuredClone(finished);
+    change(disk);
+    interrupted(disk, remote, at);
+    settled(disk, remote, `update, step ${at}`);
+  }
+
+  // What the owner touched stays exactly as it is, and a deleted draft is not created again.
+  const touched = {
+    'text edit': (d) => { d.text = 'Vlastní text.'; },
+    'moved date': (d) => { d.scheduledAt = '2026-11-28T09:00'; },
+    'own image': (d) => { d.media = [{ id: 'own', sha256: 'cc', altText: 'Vlastní' }]; },
+    approved: (d) => { d.status = 'pending_approval'; },
+    scheduled: (d) => { d.status = 'scheduled'; },
+    published: (d) => { d.status = 'published'; },
+  };
+  for (const [name, touch] of Object.entries(touched)) {
+    const disk = structuredClone(clean);
+    const remote = structuredClone(finished);
+    touch(remote[0]);
+    const before = JSON.stringify(remote[0]);
+    change(disk);
+    assert.equal(flow(disk, remote).reports.length, 1, name);
+    assert.equal(JSON.stringify(remote[0]), before, name);
+  }
+  const disk = structuredClone(clean);
+  const remote = structuredClone(finished).slice(1);
+  change(disk);
+  assert.equal(flow(disk, remote).reports.length, 1);
+  assert.equal(remote.length, 1, 'a deleted draft was created again');
+}
+
+if (!group) {
+  const failed = await Promise.all(GROUPS.map((name) => new Promise((done, stop) => {
+    spawn(process.execPath, [fileURLToPath(import.meta.url), name], { stdio: 'inherit' }).on('error', stop).on('close', (code) => done(code === 0 ? null : name));
+  })));
+  if (failed.some(Boolean)) {
+    console.error(`check-package selftest: failed in ${failed.filter(Boolean).join(', ')}`);
+    process.exit(1);
+  }
+  console.log('check-package selftest: ok');
+}
